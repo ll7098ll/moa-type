@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" width="1120" height="300" fill="none" role="img" aria-label="이중 손글씨 입력 → 8벌식 자소 조합 &amp; Style DNA → 실시간 WOFF2 시편·튜닝 → 검증 &amp; TTF·OTF·WOFF2 빌드">
+  <defs>
+    <marker id="wf-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#2554FF"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="300" rx="18" fill="#11131B" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1.5"/>
+  <text x="36" y="44" fill="#F8FAFC" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif" font-size="18" font-weight="700">이중 손글씨 입력 → 8벌식 자소 조합 &amp; Style DNA → 실시간 WOFF2 시편·튜닝 → 검증 &amp; 폰트 빌드</text>
+
+  <!-- STEP 1 -->
+  <g transform="translate(36, 72)">
+    <rect width="234" height="196" rx="12" fill="#1A1E2B" stroke="#2554FF" stroke-opacity="0.58" stroke-width="1.2"/>
+    <rect x="16" y="16" width="68" height="22" rx="6" fill="#2554FF" fill-opacity="0.22"/>
+    <text x="50" y="31" fill="#60A5FA" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle">STEP 1</text>
+    <text x="16" y="64" fill="#F8FAFC" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="700">손글씨 이중 입력</text>
+    <text x="16" y="94" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 골든 5줄 디지털 필기</text>
+    <text x="16" y="118" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 태블릿 QR · Apple Pencil</text>
+    <text x="16" y="142" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• ArUco A4 스캔 + vtracer</text>
+    <text x="16" y="178" fill="#71717A" font-family="'JetBrains Mono', monospace" font-size="10.5">DrawingCanvas · scanner/</text>
+  </g>
+
+  <line x1="270" y1="170" x2="300" y2="170" stroke="#2554FF" stroke-width="2" marker-end="url(#wf-arrow)"/>
+
+  <!-- STEP 2 -->
+  <g transform="translate(304, 72)">
+    <rect width="234" height="196" rx="12" fill="#1A1E2B" stroke="#FF5C28" stroke-opacity="0.58" stroke-width="1.2"/>
+    <rect x="16" y="16" width="68" height="22" rx="6" fill="#FF5C28" fill-opacity="0.22"/>
+    <text x="50" y="31" fill="#FF8559" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle">STEP 2</text>
+    <text x="16" y="64" fill="#F8FAFC" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="700">8벌식 조합 &amp; Style DNA</text>
+    <text x="16" y="94" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 초·중·종성 자동 분리·합성</text>
+    <text x="16" y="118" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• Quick 67 / Pro 344 → 11,172자</text>
+    <text x="16" y="142" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 종횡비·기울기 DNA &amp; calt</text>
+    <text x="16" y="178" fill="#71717A" font-family="'JetBrains Mono', monospace" font-size="10.5">hangul/ · extractor.py</text>
+  </g>
+
+  <line x1="538" y1="170" x2="568" y2="170" stroke="#2554FF" stroke-width="2" marker-end="url(#wf-arrow)"/>
+
+  <!-- STEP 3 -->
+  <g transform="translate(572, 72)">
+    <rect width="234" height="196" rx="12" fill="#1A1E2B" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="16" y="16" width="68" height="22" rx="6" fill="#38BDF8" fill-opacity="0.2"/>
+    <text x="50" y="31" fill="#38BDF8" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle">STEP 3</text>
+    <text x="16" y="64" fill="#F8FAFC" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="700">라이브 시편 · 스타일 튜너</text>
+    <text x="16" y="94" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• Subset WOFF2 (&lt;300ms)</text>
+    <text x="16" y="118" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 굵기·기울기·자간·흔들림 조절</text>
+    <text x="16" y="142" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• 클릭 즉시 개별 글자 덮어쓰기</text>
+    <text x="16" y="178" fill="#71717A" font-family="'JetBrains Mono', monospace" font-size="10.5">PlaygroundPage · compiler.py</text>
+  </g>
+
+  <line x1="806" y1="170" x2="836" y2="170" stroke="#2554FF" stroke-width="2" marker-end="url(#wf-arrow)"/>
+
+  <!-- STEP 4 -->
+  <g transform="translate(840, 72)">
+    <rect width="234" height="196" rx="12" fill="#1A1E2B" stroke="#14B8A6" stroke-opacity="0.58" stroke-width="1.2"/>
+    <rect x="16" y="16" width="68" height="22" rx="6" fill="#14B8A6" fill-opacity="0.22"/>
+    <text x="50" y="31" fill="#2DD4BF" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" text-anchor="middle">STEP 4</text>
+    <text x="16" y="64" fill="#F8FAFC" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="700">검증 &amp; 배포 패키지 빌드</text>
+    <text x="16" y="94" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• skia-pathops 윤곽선 정리</text>
+    <text x="16" y="118" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• OS/2 Wansung 100점 검증</text>
+    <text x="16" y="142" fill="#A1A1AA" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12">• TTF/OTF/WOFF2 + 시편 PDF</text>
+    <text x="16" y="178" fill="#71717A" font-family="'JetBrains Mono', monospace" font-size="10.5">validator.py · specimen.py</text>
+  </g>
+</svg>

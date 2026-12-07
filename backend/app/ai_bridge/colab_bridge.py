@@ -25,10 +25,10 @@ def _build_colab_notebook(project_name: str, family_en: str) -> dict:
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                f"# HandFont Studio — AI Few-Shot Diffusion Bridge ({project_name})\n",
+                f"# MOA Type (모아) — AI Few-Shot Diffusion Bridge ({project_name})\n",
                 "\n",
                 "로컬 PC에 NVIDIA GPU가 없을 때 **무료 Google Colab T4 GPU**로 손글씨 흘림체/캘리그라피 스타일을 생성하고,\n",
-                "결과 ZIP(`ai_generated_glyphs.zip`)을 **HandFont Studio → AI 브릿지 탭**에 다시 업로드하여 `.ttf/.otf/.woff2`로 컴파일하는 노트북입니다.\n",
+                "결과 ZIP(`ai_generated_glyphs.zip`)을 **MOA Type (모아) → AI 브릿지**에 다시 업로드하여 `.ttf/.otf/.woff2`로 컴파일하는 노트북입니다.\n",
                 "\n",
                 "1. 메뉴에서 **런타임 → 런타임 유형 변경 → T4 GPU** 선택\n",
                 "2. 이 ZIP에 포함된 `references/` 폴더를 Colab에 업로드\n",
@@ -70,7 +70,7 @@ def _build_colab_notebook(project_name: str, family_en: str) -> dict:
             "metadata": {},
             "outputs": [],
             "source": [
-                "# 생성된 U+XXXX.png 파일들을 HandFont Studio 임포트용 ZIP으로 패키징\n",
+                "# 생성된 U+XXXX.png 파일들을 MOA Type 임포트용 ZIP으로 패키징\n",
                 f"OUT_ZIP = '{family_en}_ai_generated_glyphs.zip'\n",
                 "with zipfile.ZipFile(OUT_ZIP, 'w', zipfile.ZIP_DEFLATED) as zf:\n",
                 "    for png in sorted(OUT_DIR.glob('*.png')):\n",
@@ -140,7 +140,7 @@ def export_ai_dataset_zip(
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
 
         nb = _build_colab_notebook(meta.name, meta.family_name_en)
-        zf.writestr("HandFont_Colab_AI_Bridge.ipynb", json.dumps(nb, ensure_ascii=False, indent=2))
+        zf.writestr("MOA_Type_Colab_AI_Bridge.ipynb", json.dumps(nb, ensure_ascii=False, indent=2))
 
     return buf.getvalue()
 

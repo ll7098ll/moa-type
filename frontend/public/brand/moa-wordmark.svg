@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72" viewBox="0 0 320 72" fill="none">
+  <g transform="translate(4, 4)">
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="#111318"/>
+    <rect x="13" y="13" width="21" height="21" rx="5" fill="#FFFFFF"/>
+    <rect x="18.5" y="18.5" width="10" height="10" rx="2.2" fill="#111318"/>
+    <rect x="39" y="13" width="12" height="27" rx="6" fill="#2554FF"/>
+    <rect x="13" y="39" width="21" height="12" rx="6" fill="#FF5C28"/>
+    <circle cx="45" cy="45" r="5" fill="#14B8A6"/>
+  </g>
+  <text x="84" y="39" fill="#111318" font-family="'Space Grotesk', 'Pretendard', -apple-system, sans-serif" font-size="28" font-weight="800" letter-spacing="-0.8">MOA</text>
+  <text x="155" y="39" fill="#2554FF" font-family="'Space Grotesk', 'Pretendard', -apple-system, sans-serif" font-size="28" font-weight="700" letter-spacing="-0.6">Type</text>
+  <text x="85" y="57" fill="#5D6678" font-family="'Pretendard', 'Apple SD Gothic Neo', sans-serif" font-size="12" font-weight="600" letter-spacing="0.2">모아 · Local-First Korean Type Foundry</text>
+</svg>

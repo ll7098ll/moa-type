@@ -4,7 +4,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ==================================================
-echo   HandFont Studio - 내 손글씨 폰트 제작 스튜디오
+echo   MOA Type (모아) - 몇 줄의 획을 모아, 나의 활자를 짓다
 echo ==================================================
 
 if not exist "frontend\dist\index.html" (

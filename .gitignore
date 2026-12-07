@@ -17,6 +17,7 @@ backend/data/backups/
 *.ttf
 *.otf
 *.woff2
+!frontend/public/demo/*.woff2
 *.log
 .DS_Store
 Thumbs.db

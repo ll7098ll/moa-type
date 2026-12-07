@@ -115,7 +115,7 @@ def test_full_api_lifecycle_and_ai_bridge(tmp_path: Path):
     assert r_ai_exp.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r_ai_exp.content), "r") as zf:
         names = zf.namelist()
-        assert "HandFont_Colab_AI_Bridge.ipynb" in names
+        assert "MOA_Type_Colab_AI_Bridge.ipynb" in names
         assert "manifest.json" in names
         pngs = [n for n in names if n.startswith("references/") and n.endswith(".png")]
         assert len(pngs) == 50
@@ -140,3 +140,23 @@ def test_full_api_lifecycle_and_ai_bridge(tmp_path: Path):
     glyphs_after = client.get(f"/api/projects/{pid}/glyphs").json()
     assert glyphs_after["char:사"]["source"] == "ai_import"
     assert glyphs_after["char:랑"]["source"] == "ai_import"
+
+
+def test_spa_deep_link_fallback_and_qr_path(tmp_path: Path):
+    client = _make_client(tmp_path)
+
+    # QR path parameter embeds studio route into LAN URL
+    r_qr = client.get("/api/health", params={"port": 8000, "path": "/studio/demo/sentence"})
+    assert r_qr.status_code == 200
+    assert r_qr.json()["lan_url"].endswith(":8000/studio/demo/sentence")
+
+    # Unknown API routes must still return 404 (not swallowed by SPA fallback)
+    r_api_404 = client.get("/api/does-not-exist")
+    assert r_api_404.status_code == 404
+
+    # Deep-link frontend routes must return index.html when dist exists
+    if main.FRONTEND_DIST.exists() and (main.FRONTEND_DIST / "index.html").exists():
+        for route in ("/", "/projects", "/studio/demo/playground", "/studio/demo/glyphs"):
+            r_spa = client.get(route)
+            assert r_spa.status_code == 200
+            assert "text/html" in r_spa.headers.get("content-type", "")

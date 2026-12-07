@@ -187,7 +187,7 @@ def _norm_to_pdf(nx: float, ny: float) -> tuple[float, float]:
     return px, py
 
 
-def generate_template_pdf_bytes(template_type: TemplateType, project_name: str = "HandFont Studio") -> bytes:
+def generate_template_pdf_bytes(template_type: TemplateType, project_name: str = "MOA Type") -> bytes:
     """Generate a printable A4 PDF template with ArUco markers and non-photo-blue guide boxes."""
     kr_font = _get_korean_pdf_font()
     first_layout = get_template_layout(template_type, 0)
@@ -286,7 +286,7 @@ def generate_template_pdf_bytes(template_type: TemplateType, project_name: str =
         c.drawCentredString(
             PAGE_W / 2,
             26,
-            f"HandFont Studio ArUco Grid | Type: {template_type} | Page: {page_idx + 1}/{total_pages}",
+            f"MOA Type ArUco Grid | Type: {template_type} | Page: {page_idx + 1}/{total_pages}",
         )
         c.showPage()
 

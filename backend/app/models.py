@@ -1,4 +1,4 @@
-"""Pydantic data models for HandFont Studio v2.0."""
+"""Pydantic data models for MOA Type (모아) v2.0."""
 
 from __future__ import annotations
 
@@ -79,10 +79,10 @@ class ProjectMeta(BaseModel):
 
     id: str
     name: str
-    family_name_en: str = "MyHandFont"
+    family_name_en: str = "MoaHandFont"
     family_name_ko: str = "내손글씨체"
     style_name: str = "Regular"
-    author: str = "HandFont Studio User"
+    author: str = "MOA Type User"
     version: str = "1.000"
     license_text: str = "Personal / SIL Open Font License 1.1"
     style: StyleSettings = Field(default_factory=StyleSettings)
@@ -93,9 +93,9 @@ class ProjectMeta(BaseModel):
 
 class ProjectCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    family_name_en: str = Field(default="MyHandFont", min_length=1, max_length=60)
+    family_name_en: str = Field(default="MoaHandFont", min_length=1, max_length=60)
     family_name_ko: str = Field(default="내손글씨체", min_length=1, max_length=60)
-    author: str = Field(default="HandFont Studio User", max_length=80)
+    author: str = Field(default="MOA Type User", max_length=80)
     seed_demo: bool = Field(default=False, description="Pre-populate clean vector demo strokes for quick testing")
 
 

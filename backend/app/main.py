@@ -1,4 +1,4 @@
-"""HandFont Studio FastAPI Application."""
+"""MOA Type (모아) FastAPI Application."""
 
 from __future__ import annotations
 
@@ -50,9 +50,9 @@ from app.scanner.template_pdf import TemplateType, generate_template_pdf_bytes
 from app.storage import ProjectStore
 
 app = FastAPI(
-    title="HandFont Studio API",
-    version="1.0.0",
-    description="Local-first Korean (11,172) & English handwriting-to-font compiler studio",
+    title="MOA Type API",
+    version="2.0.0",
+    description="MOA Type (모아) — Local-first Korean (11,172) & English handwriting-to-font foundry",
 )
 
 app.add_middleware(
@@ -87,9 +87,13 @@ def _make_qr_data_url(url: str) -> str:
 
 
 @app.get("/api/health")
-def health(port: int = Query(default=8000, ge=1, le=65535)) -> dict:
+def health(
+    port: int = Query(default=8000, ge=1, le=65535),
+    path: str = Query(default=""),
+) -> dict:
     lan_ip = _detect_lan_ip()
-    lan_url = f"http://{lan_ip}:{port}"
+    clean_path = path if path.startswith("/") else (f"/{path}" if path else "")
+    lan_url = f"http://{lan_ip}:{port}{clean_path}"
     return {
         "status": "ok",
         "version": "1.0.0",
@@ -405,13 +409,13 @@ def download_export_file(build_id: str, filename: str):
 @app.get("/api/templates/{template_type}/pdf")
 def download_template_pdf(
     template_type: TemplateType,
-    project_name: str = Query(default="HandFont Studio"),
+    project_name: str = Query(default="MOA Type"),
 ):
     pdf_bytes = generate_template_pdf_bytes(template_type, project_name=project_name)
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="handfont_template_{template_type}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="moa_type_template_{template_type}.pdf"'},
     )
 
 
@@ -455,13 +459,13 @@ def export_ai_bridge_pack(project_id: str):
     if not records:
         raise HTTPException(status_code=400, detail="먼저 손글씨 자소나 샘플을 작성해 주세요.")
 
-    tmp_dir = Path(tempfile.mkdtemp(prefix="handfont_ai_"))
+    tmp_dir = Path(tempfile.mkdtemp(prefix="moa_type_ai_"))
     try:
         zip_bytes = export_ai_dataset_zip(meta, records, tmp_dir)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    ascii_name = f"{meta.family_name_en.encode('ascii', 'ignore').decode() or 'MyHandFont'}_ai_colab_pack.zip"
+    ascii_name = f"{meta.family_name_en.encode('ascii', 'ignore').decode() or 'MoaHandFont'}_ai_colab_pack.zip"
     utf8_name = quote(f"{meta.family_name_en}_ai_colab_pack.zip")
     return StreamingResponse(
         io.BytesIO(zip_bytes),
@@ -493,8 +497,23 @@ async def import_ai_bridge_pack(project_id: str, file: UploadFile = File(...)) -
 
 
 # ---------------------------------------------------------------------------
-# Serve built React frontend in production / LAN companion mode
+# Serve built React frontend in production / LAN companion mode (SPA Fallback)
 # ---------------------------------------------------------------------------
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if FRONTEND_DIST.exists():
-    app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_frontend(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        dist_root = FRONTEND_DIST.resolve()
+        candidate = (dist_root / full_path).resolve()
+        if full_path and dist_root in candidate.parents and candidate.is_file():
+            return FileResponse(str(candidate))
+        index_html = dist_root / "index.html"
+        if index_html.exists():
+            return FileResponse(str(index_html))
+        raise HTTPException(status_code=404, detail="Frontend build not found")

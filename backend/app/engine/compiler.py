@@ -124,7 +124,7 @@ def _apply_standard_tables(
         "fullName": f"{en_family} {subfamily}",
         "version": f"Version {meta.version}",
         "psName": ps_name,
-        "designer": meta.author or "HandFont Studio",
+        "designer": meta.author or "MOA Type",
         "licenseDescription": meta.license_text,
     })
 
@@ -140,7 +140,7 @@ def _apply_standard_tables(
 
 
 class FontCompiler:
-    """Compiles HandFont Studio projects into preview WOFF2 or full TTF/OTF/WOFF2 binaries."""
+    """Compiles MOA Type (모아) projects into preview WOFF2 or full TTF/OTF/WOFF2 binaries."""
 
     def __init__(self, composer: HangulComposer | None = None) -> None:
         self.composer = composer or HangulComposer()
