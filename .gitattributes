@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.rs linguist-language=Rust
+docs/assets/** linguist-documentation
