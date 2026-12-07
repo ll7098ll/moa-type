@@ -100,7 +100,7 @@ pub fn SentenceWorkspacePage(state: StudioState) -> impl IntoView {
         }
         let res = extract_sentence_jamo(&items);
         analysis.set(Some(res));
-        state.flash("Rust 자소 분리 & Style DNA 분석을 완료했습니다.");
+        state.flash("자소 분리 & 필체 분석을 완료했습니다.");
     };
 
     let run_apply = move |_| {
@@ -165,7 +165,7 @@ pub fn SentenceWorkspacePage(state: StudioState) -> impl IntoView {
                 <div>
                     <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"골든 5줄 문장 작성실"</h1>
                     <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 0;">
-                        "자연스러운 문장을 한 글자씩 쓰면 Rust 엔진이 초·중·종성 자소와 Style DNA를 자동 추출해 11,172자로 확장합니다."
+                        "자연스러운 문장을 한 글자씩 쓰면 초·중·종성 자소와 내 필체 비율을 자동 추출해 11,172자로 확장합니다."
                     </p>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -275,7 +275,7 @@ pub fn SentenceWorkspacePage(state: StudioState) -> impl IntoView {
                 // Right: Live Rust Extraction & Style DNA Report
                 <div class="col-span-5" style="display:flex;flex-direction:column;gap:14px;">
                     <div class="card">
-                        <h2 style="font-size:15px;margin:0 0 10px;">"Rust 자소 추출 & Style DNA 분석"</h2>
+                        <h2 style="font-size:15px;margin:0 0 10px;">"자소 추출 & 필체 분석 결과"</h2>
                         {move || match analysis.get() {
                             None => view! {
                                 <p style="font-size:12.5px;color:var(--ink-2);line-height:1.65;margin:0;">

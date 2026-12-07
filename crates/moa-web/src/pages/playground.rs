@@ -13,7 +13,7 @@ const PANGRAMS: [&str; 4] = [
     "다람쥐 헌 쳇바퀴에 타고파\n내 손글씨로 만든 한글 폰트 2026!",
     "키스의 고유조건은 입술끼리 만나야 하고\n특별한 기술은 필요치 않다.",
     "가각강 고곰공 과광 궭뙇 맑넓닭삶 힣꿈빵",
-    "Hello MOA Type Rust WASM!\n가나다라마바사 0123456789",
+    "Hello MOA Type 2026!\n가나다라마바사 0123456789",
 ];
 
 #[component]
@@ -74,11 +74,11 @@ pub fn PlaygroundPage(state: StudioState) -> impl IntoView {
                     <div style="display:flex;align-items:center;gap:8px;">
                         <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"라이브 시편실 & 스타일 튜너"</h1>
                         {move || latency_ms.get().map(|ms| view! {
-                            <span class="badge badge-teal">{format!("Rust TTF {ms}ms")}</span>
+                            <span class="badge badge-teal">{format!("실시간 {ms}ms")}</span>
                         })}
                     </div>
                     <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 0;">
-                        "슬라이더를 움직일 때마다 브라우저 안에서 Rust 엔진이 진짜 TrueType을 재컴파일해 렌더링합니다."
+                        "슬라이더를 움직일 때마다 내 브라우저 안에서 폰트가 실시간으로 다시 생성되어 표시됩니다."
                     </p>
                 </div>
 
@@ -171,7 +171,7 @@ pub fn PlaygroundPage(state: StudioState) -> impl IntoView {
                                         <div style=move || format!("font-size:44px;line-height:1.25;margin:18px 0;font-family:{};", font_family.get())>
                                             "2026 MOA Type 전시회"
                                         </div>
-                                        <div class="font-mono" style="font-size:11px;color:#94A3B8;">"CAST IN PURE RUST WEBASSEMBLY"</div>
+                                        <div class="font-mono" style="font-size:11px;color:#94A3B8;">"MY HANDWRITING TYPEFACE"</div>
                                     </div>
                                 </div>
                             }.into_any(),

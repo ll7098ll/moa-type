@@ -18,17 +18,9 @@ pub fn PublicLayout(state: StudioState, children: Children) -> impl IntoView {
             <div class="wasm-banner">
                 <div class="wasm-banner-inner">
                     <span>
-                        <span class="wasm-pill">"100% RUST · WASM"</span>
-                        "서버 전송 0% · 브라우저 WebAssembly 안에서 직접 한글 11,172자 TrueType(.ttf) 컴파일 & 100점 검증까지 완결합니다."
+                        <span class="wasm-pill">"서버 미저장"</span>
+                        "작성한 손글씨는 어디 서버에도 저장·전송되지 않으며, 내 브라우저 안에서만 안전하게 폰트로 만들어집니다."
                     </span>
-                    <a
-                        href="https://github.com/ll7098ll/moa-type"
-                        target="_blank"
-                        rel="noreferrer"
-                        style="color:#93C5FD;font-weight:700;text-decoration:underline;"
-                    >
-                        "GitHub 저장소 ↗"
-                    </a>
                 </div>
             </div>
 
@@ -39,7 +31,7 @@ pub fn PublicLayout(state: StudioState, children: Children) -> impl IntoView {
                         on:click=move |_| state.navigate(Route::Landing)
                         style="background:none;border:none;padding:0;cursor:pointer;text-align:left;"
                     >
-                        <BrandMark subtitle="Pure Rust WebAssembly Type Foundry" />
+                        <BrandMark subtitle="내 손글씨 한글 폰트 공방" />
                     </button>
 
                     <nav class="nav-links">
@@ -98,13 +90,20 @@ pub fn PublicLayout(state: StudioState, children: Children) -> impl IntoView {
                     <div style="display:flex;align-items:center;gap:12px;">
                         <BrandMark compact=true />
                         <div>
-                            <div style="font-weight:700;color:var(--ink-2);">"MOA Type (모아) — 100% Pure Rust + Leptos WebAssembly"</div>
-                            <div style="font-size:11px;margin-top:2px;">"몇 줄의 획을 모아, 서버·로그인 없이 브라우저에서 바로 11,172자 한글 활자를 짓다"</div>
+                            <div style="font-weight:700;color:var(--ink-2);">"MOA Type (모아) — 내 손글씨 한글 폰트 공방"</div>
+                            <div style="font-size:11px;margin-top:2px;">"어디 서버에도 저장되지 않고 내 브라우저 안에서 안전하게 만드는 11,172자 한글·영문 폰트"</div>
                         </div>
                     </div>
-                    <div class="font-mono" style="display:flex;gap:16px;font-size:11px;">
-                        <span>"moa-engine + moa-web"</span>
-                        <span>"OS/2 Wansung · TTF"</span>
+                    <div style="display:flex;align-items:center;gap:16px;font-size:12px;">
+                        <span class="text-ink-3">"외부 서버 저장 없음"</span>
+                        <a
+                            href="https://github.com/ll7098ll/moa-type"
+                            target="_blank"
+                            rel="noreferrer"
+                            style="font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;"
+                        >
+                            "GitHub 저장소 ↗"
+                        </a>
                     </div>
                 </div>
             </footer>
@@ -133,9 +132,9 @@ pub fn AtelierLayout(
         (StudioTab::Overview, "스튜디오 홈", "홈", "◈", None),
         (StudioTab::Sentence, "문장 작성실", "문장", "✦", Some("5줄")),
         (StudioTab::Glyphs, "자소·글자 공방", "공방", "✎", None),
-        (StudioTab::Playground, "라이브 시편실", "시편", "◉", Some("WASM")),
+        (StudioTab::Playground, "라이브 시편실", "시편", "◉", Some("실시간")),
         (StudioTab::Scan, "종이 스캔실", "스캔", "▦", None),
-        (StudioTab::Export, "빌드 & 검증실", "빌드", "⬇", Some("TTF")),
+        (StudioTab::Export, "폰트 만들기", "내보내기", "⬇", Some("TTF")),
     ];
 
     view! {
@@ -197,7 +196,7 @@ pub fn AtelierLayout(
                 </div>
 
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                    <span class="badge badge-brand">"RUST WASM"</span>
+                    <span class="badge badge-teal" title="작성한 손글씨는 외부 서버로 전송되거나 저장되지 않습니다">"서버 미저장"</span>
 
                     <button
                         type="button"
@@ -224,7 +223,7 @@ pub fn AtelierLayout(
                         class="btn btn-anchor btn-sm"
                         on:click=move |_| go_tab(StudioTab::Export)
                     >
-                        "TTF 빌드 ⬇"
+                        "폰트 받기 ⬇"
                     </button>
                 </div>
             </header>
@@ -282,7 +281,7 @@ pub fn AtelierLayout(
                                     {move || {
                                         let done = state.quick_done_count();
                                         if done >= 67 {
-                                            "완성형 TTF 즉시 빌드 가능".to_string()
+                                            "완성형 폰트 바로 만들기 가능".to_string()
                                         } else {
                                             format!("기본 자소 {}개 남음", 67 - done)
                                         }
@@ -300,6 +299,14 @@ pub fn AtelierLayout(
                             <button type="button" class="rail-item" on:click=move |_| state.navigate(Route::Landing)>
                                 <span>"← 소개 페이지"</span>
                             </button>
+                            <a
+                                href="https://github.com/ll7098ll/moa-type"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="rail-item"
+                            >
+                                <span>"GitHub 저장소 ↗"</span>
+                            </a>
                         </Show>
                         <button
                             type="button"

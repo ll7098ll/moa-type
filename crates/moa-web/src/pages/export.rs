@@ -50,7 +50,7 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
         let score = out.validation.score;
         let ms = out.duration_ms;
         build_out.set(Some(out));
-        state.flash(format!("Rust TrueType 빌드 완료 ({ms}ms · 검증 {score}/100점)!"));
+        state.flash(format!("폰트 파일 생성 완료 ({ms}ms · 호환성 검증 {score}/100점)!"));
     };
 
     let download_ttf = move |_| {
@@ -63,9 +63,9 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
     view! {
         <div style="display:flex;flex-direction:column;gap:18px;">
             <div>
-                <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"빌드 & 100점 품질 검증실"</h1>
+                <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"폰트 만들기 & 호환성 검증"</h1>
                 <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 0;">
-                    "브라우저 안의 순수 Rust 컴파일러가 Windows·macOS·아래아한글 호환 TrueType(.ttf) 바이너리를 즉시 빌드하고 표준 검증을 수행합니다."
+                    "어디 서버에도 전송하지 않고 내 브라우저 안에서 Windows·macOS·아래아한글에 설치 가능한 .ttf 폰트 파일을 바로 생성합니다."
                 </p>
             </div>
 
@@ -73,7 +73,7 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
                 // Left: Metadata & Build Settings
                 <div class="col-span-6" style="display:flex;flex-direction:column;gap:16px;">
                     <div class="card" style="display:flex;flex-direction:column;gap:14px;">
-                        <h2 style="font-size:15px;margin:0;">"1. 폰트 메타데이터 (한/영 name 테이블)"</h2>
+                        <h2 style="font-size:15px;margin:0;">"1. 폰트 이름 & 저작권 정보"</h2>
                         <div class="grid-2" style="gap:10px;">
                             <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;">
                                 "한글 패밀리명 (0x0412)"
@@ -144,7 +144,7 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
 
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
                             <button type="button" class="btn btn-brand btn-lg" style="flex:1;" on:click=run_build>
-                                "⚡ TrueType(.ttf) 즉시 빌드 & 100점 검증"
+                                "⚡ 내 폰트(.ttf) 만들기 & 검증"
                             </button>
                             <button
                                 type="button"
@@ -166,9 +166,9 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
                         None => view! {
                             <div class="card paper-grid" style="min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;">
                                 <span class="badge badge-brand">"READY TO CAST"</span>
-                                <h3 class="font-display" style="margin:0;font-size:18px;">"왼쪽에서 [TrueType 즉시 빌드]를 눌러보세요"</h3>
+                                <h3 class="font-display" style="margin:0;font-size:18px;">"왼쪽에서 [내 폰트 만들기]를 눌러보세요"</h3>
                                 <p style="font-size:12.5px;color:var(--ink-2);max-width:360px;margin:0;line-height:1.6;">
-                                    "Rust WebAssembly 컴파일러가 브라우저 메모리에서 직접 .ttf 바이너리를 생성하고, OS/2 Wansung·한/영 name·cmap 커버리지를 100점 기준으로 검증합니다."
+                                    "외부 서버 전송 없이 내 브라우저에서 직접 .ttf 폰트 파일을 생성하고, Windows·macOS·아래아한글 호환성을 100점 기준으로 자동 검증합니다."
                                 </p>
                             </div>
                         }.into_any(),
@@ -212,7 +212,7 @@ pub fn ExportPage(state: StudioState) -> impl IntoView {
                                     // Live 30-char QA contact strip rendered with the freshly built TTF!
                                     <div style="padding:16px;border-radius:14px;background:var(--obsidian);color:#F8FAFC;">
                                         <div class="font-mono" style="font-size:10px;color:#94A3B8;margin-bottom:8px;">
-                                            "LIVE 30-CHAR COLLISION QA (방금 빌드한 .TTF 실물 렌더링)"
+                                            "30자 미리보기 (방금 만든 .ttf 폰트 실물 렌더링)"
                                         </div>
                                         <div style=move || format!("font-size:32px;line-height:1.45;letter-spacing:0.06em;font-family:{};", qa_font.get())>
                                             {REPRESENTATIVE_30}

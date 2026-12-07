@@ -106,7 +106,7 @@ pub fn CommandPalette(state: StudioState) -> impl IntoView {
                                 ("자소·글자 공방 (Glyphs)", Route::Studio { project_id: pid.clone(), tab: StudioTab::Glyphs, override_char: None }),
                                 ("라이브 시편실 & 스타일 튜너 (Playground)", Route::Studio { project_id: pid.clone(), tab: StudioTab::Playground, override_char: None }),
                                 ("브라우저 종이 스캔실 (Scanner)", Route::Studio { project_id: pid.clone(), tab: StudioTab::Scan, override_char: None }),
-                                ("TTF 빌드 & 100점 검증실 (Export)", Route::Studio { project_id: pid, tab: StudioTab::Export, override_char: None }),
+                                ("폰트 만들기 & 호환성 검증 (Export)", Route::Studio { project_id: pid, tab: StudioTab::Export, override_char: None }),
                             ];
                             actions
                                 .into_iter()

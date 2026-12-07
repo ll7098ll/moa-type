@@ -173,7 +173,7 @@ pub fn PaperScannerPage(state: StudioState) -> impl IntoView {
         );
         let found = scanned.iter().filter(|s| s.has_ink).count();
         results.set(scanned);
-        state.flash(format!("Rust 원근 보정 완료! 잉크가 감지된 {found}개 칸을 벡터화했습니다."));
+        state.flash(format!("기울기 보정 완료! 잉크가 감지된 {found}개 칸을 글자로 추출했습니다."));
     };
 
     let import_scanned = move |_| {
@@ -214,9 +214,9 @@ pub fn PaperScannerPage(state: StudioState) -> impl IntoView {
     view! {
         <div style="display:flex;flex-direction:column;gap:18px;">
             <div>
-                <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"브라우저 종이 스캔실 (Pure Rust Homography)"</h1>
+                <h1 class="font-display" style="font-size:22px;font-weight:800;margin:0;">"종이 스캔실"</h1>
                 <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 0;">
-                    "종이에 펜으로 적은 격자 사진을 올리고 4모서리(좌상→우상→우하→좌하)를 찍으면 브라우저 Rust 엔진이 원근 보정·그림자 제거·윤곽선 벡터화를 로컬에서 처리합니다."
+                    "종이에 펜으로 적은 격자 사진을 올리고 4모서리(좌상→우상→우하→좌하)를 찍으면 외부 서버 전송 없이 내 브라우저 안에서 기울기를 보정해 글자를 추출합니다."
                 </p>
             </div>
 
@@ -231,7 +231,7 @@ pub fn PaperScannerPage(state: StudioState) -> impl IntoView {
                             "모서리 다시 찍기"
                         </button>
                         <button type="button" class="btn btn-primary btn-sm" on:click=run_scan>
-                            "▶ Rust 원근 보정 & 벡터화"
+                            "▶ 기울기 보정 & 글자 추출"
                         </button>
                     </div>
 
@@ -307,7 +307,7 @@ pub fn PaperScannerPage(state: StudioState) -> impl IntoView {
                         if list.is_empty() {
                             view! {
                                 <p style="font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6;">
-                                    "사진을 올린 뒤 네 모서리를 클릭하고 [Rust 원근 보정 & 벡터화]를 실행하면 잉크가 검출된 자소 목록과 윤곽선 수가 표시됩니다."
+                                    "사진을 올린 뒤 네 모서리를 클릭하고 [기울기 보정 & 글자 추출]을 실행하면 잉크가 감지된 자소 목록이 표시됩니다."
                                 </p>
                             }.into_any()
                         } else {

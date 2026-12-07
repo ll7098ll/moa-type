@@ -5,7 +5,7 @@ use moa_engine::{compile_preview_ttf, StyleSettings};
 const HERO_SAMPLES: [&str; 3] = [
     "다람쥐 헌 쳇바퀴에 타고파\n오늘의 손글씨가 내일의 활자가 됩니다.",
     "계절이 지나가는 하늘에는\n가을로 가득 차 있습니다.",
-    "Hello MOA Type Rust 2026!\n한글 11,172자 브라우저 즉시 주조",
+    "Hello MOA Type 2026!\n내 손글씨로 완성하는 한글 11,172자",
 ];
 
 #[component]
@@ -65,21 +65,21 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                 <div class="container hero-grid">
                     <div>
                         <span class="badge badge-neutral" style="padding:5px 12px;">
-                            <span style="width:7px;height:7px;border-radius:999px;background:var(--anchor);display:inline-block;" />
-                            "MOA TYPE · 100% RUST WEBASSEMBLY FOUNDRY · v3.0"
+                            <span style="width:7px;height:7px;border-radius:999px;background:var(--teal);display:inline-block;" />
+                            "어디 서버에도 저장되지 않는 내 손글씨 폰트 공방"
                         </span>
 
                         <h1 class="hero-title">
                             "몇 줄의 획을 모아,"
                             <br />
                             <span class="text-brand">"11,172자"</span>
-                            "의 활자를 짓다."
+                            " 내 손글씨 폰트를 만들다."
                         </h1>
 
                         <p style="font-size:15px;color:var(--ink-2);line-height:1.7;max-width:520px;margin:0 0 24px;">
-                            "서버도, 설치도, 유료 구독도 필요 없습니다. 브라우저 안에서 순수 Rust WebAssembly 엔진이 내 손글씨를 분석해 "
-                            <strong style="color:var(--ink);">"Windows·macOS·아래아한글 호환 TrueType(.ttf)"</strong>
-                            " 폰트로 즉시 컴파일합니다."
+                            "회원가입도, 서버 업로드도 필요 없습니다. 작성한 손글씨는 내 브라우저 안에서만 처리되어 "
+                            <strong style="color:var(--ink);">"Windows·macOS·아래아한글에 바로 설치하는 폰트(.ttf)"</strong>
+                            "로 완성됩니다."
                         </p>
 
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
@@ -88,7 +88,7 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                                 class="btn btn-primary btn-lg"
                                 on:click=move |_| enter_studio(StudioTab::Sentence)
                             >
-                                "스튜디오 바로 시작하기 →"
+                                "내 폰트 만들기 시작 →"
                             </button>
                             <button
                                 type="button"
@@ -102,7 +102,7 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                                 class="btn btn-ghost"
                                 on:click=move |_| enter_studio(StudioTab::Export)
                             >
-                                "바로 TTF 빌드 체험"
+                                "바로 폰트 받아보기"
                             </button>
                         </div>
 
@@ -113,13 +113,13 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                             </div>
                             <div>
                                 <div class="metric-val text-brand">
-                                    {move || hero_ms.get().map(|m| format!("{m}ms")).unwrap_or_else(|| "<20ms".into())}
+                                    {move || hero_ms.get().map(|m| format!("{m}ms")).unwrap_or_else(|| "즉시".into())}
                                 </div>
-                                <div class="metric-lbl">"Rust WASM 실시간 시편"</div>
+                                <div class="metric-lbl">"실시간 폰트 미리보기"</div>
                             </div>
                             <div>
-                                <div class="metric-val text-teal">"100%"</div>
-                                <div class="metric-lbl">"브라우저 로컬 · 무료"</div>
+                                <div class="metric-val text-teal">"0%"</div>
+                                <div class="metric-lbl">"외부 서버 전송·저장"</div>
                             </div>
                         </div>
                     </div>
@@ -134,12 +134,12 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                                     <span class="dot" style="background:var(--teal);" />
                                 </div>
                                 <span class="font-mono" style="font-size:11px;color:var(--ink-2);">
-                                    {move || format!("LIVE RUST TTF · {}", state.active_project().family_name_ko)}
+                                    {move || format!("실시간 미리보기 · {}", state.active_project().family_name_ko)}
                                 </span>
                             </div>
                             <div style="display:flex;align-items:center;gap:8px;">
                                 {move || hero_ms.get().map(|ms| view! {
-                                    <span class="badge badge-teal">{format!("WASM {ms}ms")}</span>
+                                    <span class="badge badge-teal">{format!("{ms}ms")}</span>
                                 })}
                                 <button
                                     type="button"
@@ -162,7 +162,7 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                             }
                         >
                             <div class="font-mono" style="display:flex;justify-content:space-between;font-size:10.5px;opacity:0.65;margin-bottom:10px;">
-                                <span>"직접 문장을 입력하면 Rust WASM이 실시간 TrueType을 빌드합니다"</span>
+                                <span>"직접 문장을 입력해 내 손글씨 폰트를 체험해 보세요"</span>
                                 <span>"34px / 1.45"</span>
                             </div>
                             <textarea
@@ -242,7 +242,7 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                             <span class="badge badge-anchor">"RECOMMENDED · 3~5분"</span>
                             <h3 class="font-display" style="font-size:20px;margin:14px 0 8px;">"골든 5줄 문장 쓰기"</h3>
                             <p style="font-size:13px;color:#CBD5E1;line-height:1.65;margin:0;">
-                                "자연스러운 5줄 문장을 쓰면 Rust 엔진이 초·중·종성 자소 분리, 67자소 파생 합성, 영문·숫자, 그리고 내 필체의 Style DNA까지 한 번에 추출합니다."
+                                "자연스러운 5줄 문장을 쓰면 초·중·종성 자소 분리, 67자소 자동 합성, 영문·숫자, 그리고 내 필체의 기울기와 비율까지 한 번에 반영됩니다."
                             </p>
                         </div>
                         <button type="button" class="btn btn-outline" on:click=move |_| enter_studio(StudioTab::Sentence)>
@@ -265,10 +265,10 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
 
                     <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:20px;">
                         <div>
-                            <span class="badge badge-brand">"RUST VISION · 4모서리 보정"</span>
-                            <h3 class="font-display" style="font-size:20px;margin:14px 0 8px;">"브라우저 종이 스캔실"</h3>
+                            <span class="badge badge-brand">"ANALOG · 종이 사진 스캔"</span>
+                            <h3 class="font-display" style="font-size:20px;margin:14px 0 8px;">"종이 스캔실"</h3>
                             <p style="font-size:13px;color:var(--ink-2);line-height:1.65;margin:0;">
-                                "종이에 펜으로 쓴 글씨 사진을 올리고 4모서리를 찍으면 Rust 3×3 Homography 원근 보정과 자동 윤곽선 벡터화가 브라우저 안에서 즉시 완료됩니다."
+                                "종이에 펜으로 쓴 글씨 사진을 올리고 네 모서리를 찍으면 기울기 보정과 글자 추출이 외부 서버 전송 없이 내 브라우저에서 바로 완료됩니다."
                             </p>
                         </div>
                         <button type="button" class="btn btn-outline" on:click=move |_| enter_studio(StudioTab::Scan)>
@@ -281,8 +281,8 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
             // 3. Bento Technology Showcase
             <section class="container" style="padding:12px 20px 64px;">
                 <div style="margin-bottom:24px;">
-                    <span class="font-mono text-brand" style="font-size:11px;font-weight:700;letter-spacing:0.08em;">"02 · PURE RUST FOUNDRY ENGINE"</span>
-                    <h2 class="font-display" style="font-size:28px;font-weight:800;margin:6px 0 0;">"설치 없이 브라우저에서 주조하는 네이티브급 한글 폰트"</h2>
+                    <span class="font-mono text-brand" style="font-size:11px;font-weight:700;letter-spacing:0.08em;">"02 · PRIVACY & QUALITY"</span>
+                    <h2 class="font-display" style="font-size:28px;font-weight:800;margin:6px 0 0;">"내 손글씨는 내 기기에만, 완성은 설치 가능한 진짜 폰트로"</h2>
                 </div>
 
                 <div class="grid-12">
@@ -304,7 +304,7 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                                 <div style="font-size:18px;font-weight:800;margin-top:2px;">"+1.8°"</div>
                             </div>
                             <div>
-                                <div style="font-size:10px;color:#94A3B8;">"Composite 11,172"</div>
+                                <div style="font-size:10px;color:#94A3B8;">"11,172자 폰트 용량"</div>
                                 <div style="font-size:18px;font-weight:800;margin-top:2px;color:#2DD4BF;">"~644 KB"</div>
                             </div>
                         </div>
@@ -322,9 +322,9 @@ pub fn LandingPage(state: StudioState) -> impl IntoView {
                                     {move || if calt_on.get() { "변형 ON" } else { "변형 OFF" }}
                                 </button>
                             </div>
-                            <h3 style="font-size:18px;margin:12px 0 6px;">"반복 글자 자연 변형 & TrueType 컴파일"</h3>
+                            <h3 style="font-size:18px;margin:12px 0 6px;">"자연스러운 필체 & 어디서나 설치 가능한 .ttf"</h3>
                             <p style="font-size:13px;color:var(--ink-2);margin:0;line-height:1.6;">
-                                "OS/2 Korean Wansung 코드페이지, 한/영 UTF-16BE name 테이블, kern 커닝까지 100점 표준 검증을 통과한 진짜 .ttf 파일을 즉시 내려받습니다."
+                                "Windows·macOS·아래아한글(HWP)·Word 호환성 자동 검증을 거쳐, 내 컴퓨터에 바로 설치할 수 있는 .ttf 폰트 파일을 즉시 내려받습니다."
                             </p>
                         </div>
                         <div style="padding:18px;border-radius:14px;background:var(--paper);border:1px solid var(--hairline);display:flex;justify-content:center;gap:6px;font-size:30px;font-weight:800;">
