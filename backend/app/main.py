@@ -43,6 +43,7 @@ from app.models import (
     ProjectMeta,
     ProjectUpdateRequest,
     SentenceExtractRequest,
+    StyleDNA,
 )
 from app.scanner.processor import scan_template_image
 from app.scanner.template_pdf import TemplateType, generate_template_pdf_bytes
@@ -156,10 +157,16 @@ def apply_sentence_to_project(project_id: str, req: SentenceExtractRequest) -> d
                 store.save_glyph(project_id, ov)
                 saved_keys.append(ov.key)
 
+    if req.apply_style_dna and result.get("style_dna"):
+        dna = StyleDNA.model_validate(result["style_dna"])
+        if dna.calibrated:
+            store.update_project(project_id, ProjectUpdateRequest(style_dna=dna))
+
     return {
         "saved_count": len(set(saved_keys)),
         "coverage_summary": result["coverage_summary"],
         "missing_base_keys": result["missing_base_keys"],
+        "style_dna": result.get("style_dna"),
     }
 
 

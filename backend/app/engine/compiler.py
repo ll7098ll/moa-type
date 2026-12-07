@@ -1,4 +1,6 @@
-"""fontTools compiler: Live Subset WOFF2 (<300ms) + Full TTF/OTF/WOFF2 (flatten & composite)."""
+"""fontTools compiler v2.0: Live Subset WOFF2 (<300ms), Full TTF/OTF/WOFF2,
+Personal StyleDNA Calibration, Optical Alignment, Proportional Hangul, Auto-Kern, & OpenType GSUB calt.
+"""
 
 from __future__ import annotations
 
@@ -21,16 +23,37 @@ from app.engine.geometry import (
     draw_path_to_cff_charstring,
     draw_path_to_tt_glyph,
     glyph_record_to_canvas_path,
+    stroke_to_path,
     transform_path,
     union_paths,
 )
+from app.engine.typography import (
+    CLASSIC_LATIN_KERN_PAIRS,
+    MIXED_SCRIPT_HANGUL_FOLLOWERS,
+    MIXED_SCRIPT_LATIN_LEADERS,
+    TOP_FREQ_HANGUL_CALT,
+    apply_optical_alignment_and_dna_slope,
+    attach_auto_kern_table,
+    attach_calt_gsub_feature,
+    calibrate_slot_with_dna,
+    compute_handwriting_metrics,
+    make_subtle_alternate_path,
+)
 from app.hangul.charset import decompose_syllable, get_charset_characters
 from app.hangul.composer import HangulComposer
-from app.models import GlyphRecord, ProjectMeta, StyleSettings
+from app.models import GlyphRecord, ProjectMeta, StyleDNA, StyleSettings
 
 UNITS_PER_EM = 1000
 ASCENDER = 850
 DESCENDER = -150
+
+_KERN_TRACKED_CHARS: set[str] = (
+    {c for pair in CLASSIC_LATIN_KERN_PAIRS for c in pair}
+    | set(MIXED_SCRIPT_LATIN_LEADERS)
+    | set(MIXED_SCRIPT_HANGUL_FOLLOWERS)
+)
+_CALT_LATIN_FREQ: set[str] = set("aeionrstAEIO")
+_CALT_HANGUL_FREQ: set[str] = set(TOP_FREQ_HANGUL_CALT)
 
 
 def _glyph_name(ch: str) -> str:
@@ -46,43 +69,17 @@ def _make_notdef_path() -> pathops.Path:
     """Create a standard clean rectangular .notdef box in font coordinates."""
     p = pathops.Path()
     pen = p.getPen()
-    # Outer rectangle (clockwise in Y-up)
     pen.moveTo((100, 0))
     pen.lineTo((100, 700))
     pen.lineTo((550, 700))
     pen.lineTo((550, 0))
     pen.closePath()
-    # Inner cutout (counter-clockwise in Y-up)
     pen.moveTo((160, 60))
     pen.lineTo((490, 60))
     pen.lineTo((490, 640))
     pen.lineTo((160, 640))
     pen.closePath()
     return pathops.simplify(p, fix_winding=True, clockwise=True)
-
-
-def _compute_metrics_from_bounds(
-    bounds: tuple[float, float, float, float] | None,
-    is_hangul: bool,
-    tracking: int = 0,
-    explicit_advance: int | None = None,
-) -> tuple[int, int]:
-    """Compute (advance_width, lsb) in font units."""
-    if bounds is None:
-        return (max(200, 420 + tracking), 0)
-    x_min, _, x_max, _ = bounds
-    lsb = int(round(x_min))
-    if explicit_advance is not None:
-        return (max(180, explicit_advance + tracking), lsb)
-    if is_hangul:
-        # Hangul maintains balanced near-square rhythm
-        adv = max(780, min(1060, int(round(max(920, x_max + 70)))))
-        return (max(300, adv + tracking), lsb)
-    # Proportional Latin/digits/punctuation with natural side bearings
-    width = max(140.0, x_max - x_min)
-    side_bearing = max(55, min(120, int(round(width * 0.14))))
-    adv = int(round(max(x_max + side_bearing, width + side_bearing * 2)))
-    return (max(220, adv + tracking), lsb)
 
 
 def _apply_standard_tables(
@@ -95,10 +92,9 @@ def _apply_standard_tables(
     line_gap = max(0, int(round(UNITS_PER_EM * (style.line_height - 1.0))))
     fb.setupHorizontalHeader(ascent=ASCENDER, descent=DESCENDER, lineGap=line_gap)
 
-    # Set Korean Wansung + Hangul Unicode range flags when Korean glyphs are included
-    ul_unicode_range_1 = 0x00000001  # Basic Latin
-    ul_unicode_range_2 = (1 << (56 - 32)) | (1 << (52 - 32)) if has_korean else 0  # Hangul Syllables + Compatibility Jamo
-    ul_code_page_1 = (1 << 0) | ((1 << 19) if has_korean else 0)  # Latin 1 + Korean Wansung
+    ul_unicode_range_1 = 0x00000001
+    ul_unicode_range_2 = (1 << (56 - 32)) | (1 << (52 - 32)) if has_korean else 0
+    ul_code_page_1 = (1 << 0) | ((1 << 19) if has_korean else 0)
 
     fb.setupOS2(
         version=4,
@@ -110,7 +106,7 @@ def _apply_standard_tables(
         sxHeight=440,
         sCapHeight=700,
         achVendID="HFNT",
-        fsType=0,  # Installable embedding allowed
+        fsType=0,
         ulUnicodeRange1=ul_unicode_range_1,
         ulUnicodeRange2=ul_unicode_range_2,
         ulCodePageRange1=ul_code_page_1,
@@ -132,7 +128,6 @@ def _apply_standard_tables(
         "licenseDescription": meta.license_text,
     })
 
-    # Add Korean Windows name records (platformID=3, platEncID=1, langID=0x0412) for HWP/Word/Windows KR
     name_table = fb.font["name"]
     name_table.setName(ko_family, 1, 3, 1, 0x0412)
     name_table.setName(subfamily, 2, 3, 1, 0x0412)
@@ -154,14 +149,23 @@ class FontCompiler:
         self,
         records: dict[str, GlyphRecord],
         weight_delta: float,
-    ) -> dict[str, tuple[pathops.Path, tuple[float, float, float, float]]]:
-        """Pre-convert all project GlyphRecords into unioned canvas-space pathops.Path + bounds."""
+    ) -> tuple[
+        dict[str, tuple[pathops.Path, tuple[float, float, float, float]]],
+        dict[str, pathops.Path],
+    ]:
+        """Pre-convert all project GlyphRecords + real captured alternate variants into pathops.Path."""
         cache: dict[str, tuple[pathops.Path, tuple[float, float, float, float]]] = {}
+        alt_cache: dict[str, pathops.Path] = {}
         for key, rec in records.items():
             p = glyph_record_to_canvas_path(rec, weight_delta=weight_delta)
             if p.bounds is not None:
                 cache[key] = (p, p.bounds)
-        return cache
+            if rec.alternates:
+                alt_paths = [stroke_to_path(s, weight_delta=weight_delta) for s in rec.alternates[0]]
+                ap = union_paths(alt_paths, clockwise=True)
+                if ap.bounds is not None:
+                    alt_cache[key] = ap
+        return cache, alt_cache
 
     def _assemble_char_canvas_path(
         self,
@@ -170,16 +174,15 @@ class FontCompiler:
         source_cache: dict[str, tuple[pathops.Path, tuple[float, float, float, float]]],
         available_keys: set[str],
         style: StyleSettings,
+        dna: StyleDNA | None,
     ) -> tuple[pathops.Path | None, bool, int | None]:
         """Return (canvas_path, is_hangul, explicit_advance) for a single Unicode character."""
-        # 1. Direct character glyph or explicit Hangul syllable override (highest priority!)
         direct_key = f"char:{ch}"
         if direct_key in source_cache:
             rec = records[direct_key]
             is_h = decompose_syllable(ch) is not None
             return (source_cache[direct_key][0], is_h, rec.advance_width)
 
-        # 2. Hangul syllable composed via 8-set contextual Jamo rules
         if decompose_syllable(ch) is not None:
             placements = self.composer.resolve_syllable(ch, available_keys)
             if not placements:
@@ -189,20 +192,55 @@ class FontCompiler:
                 if pl.glyph_key not in source_cache:
                     continue
                 src_path, src_bounds = source_cache[pl.glyph_key]
+                slot = calibrate_slot_with_dna(pl.slot, pl.role, dna)
                 sx, sy, tx, ty = self.composer.compute_slot_transform(
-                    src_bounds, pl.slot, jamo_scale=style.jamo_scale
+                    src_bounds, slot, jamo_scale=style.jamo_scale
                 )
                 parts.append(transform_path(src_path, (sx, 0.0, 0.0, sy, tx, ty)))
             if not parts:
                 return (None, True, None)
             return (union_paths(parts, clockwise=True), True, None)
 
-        # 3. Standalone compatibility Jamo (ㄱ..ㅎ, ㅏ..ㅣ)
         compat_key = self.composer.resolve_compat_jamo(ch, available_keys)
         if compat_key and compat_key in source_cache:
             return (source_cache[compat_key][0], True, None)
 
         return (None, False, None)
+
+    def _to_final_font_path(
+        self,
+        canvas_path: pathops.Path,
+        ch: str,
+        is_hangul: bool,
+        style: StyleSettings,
+        dna: StyleDNA | None,
+        clockwise: bool,
+    ) -> pathops.Path:
+        fp = canvas_to_font_path(
+            canvas_path, ascender=ASCENDER, style=style, codepoint=ord(ch), clockwise=clockwise
+        )
+        fp = apply_optical_alignment_and_dna_slope(fp, ch=ch, is_hangul=is_hangul, dna=dna)
+        return fp
+
+    def _build_alt_font_path(
+        self,
+        ch: str,
+        base_font_path: pathops.Path,
+        is_hangul: bool,
+        alt_cache: dict[str, pathops.Path],
+        style: StyleSettings,
+        dna: StyleDNA | None,
+        clockwise: bool,
+    ) -> pathops.Path | None:
+        """Build an alternate `.alt1` font path from real captured repeats or subtle organic variation."""
+        direct_key = f"char:{ch}"
+        if direct_key in alt_cache:
+            return self._to_final_font_path(
+                alt_cache[direct_key], ch, is_hangul, style, dna, clockwise=clockwise
+            )
+        if ch in _CALT_LATIN_FREQ or ch in _CALT_HANGUL_FREQ:
+            return make_subtle_alternate_path(base_font_path, seed=ord(ch), clockwise=clockwise)
+        return None
 
     def compile_preview_woff2(
         self,
@@ -213,7 +251,8 @@ class FontCompiler:
     ) -> bytes:
         """Compile a fast subset WOFF2 containing only unique characters from `text` (<300ms)."""
         style = style_override or meta.style
-        source_cache = self._prepare_source_cache(records, weight_delta=style.stroke_weight)
+        dna = meta.style_dna if style.use_style_dna else None
+        source_cache, alt_cache = self._prepare_source_cache(records, weight_delta=style.stroke_weight)
         available_keys = set(source_cache.keys())
 
         unique_chars = [ch for ch in dict.fromkeys(text) if ch not in ("\n", "\r", "\t", " ")]
@@ -228,26 +267,39 @@ class FontCompiler:
             "space": (max(220, 360 + style.tracking), 0),
         }
         cmap: dict[int, str] = {0x20: "space"}
+        kern_paths: dict[str, pathops.Path] = {}
+        alt_pairs: list[tuple[str, str]] = []
         has_korean = False
 
         for ch in unique_chars:
             canvas_path, is_hangul, explicit_adv = self._assemble_char_canvas_path(
-                ch, records, source_cache, available_keys, style
+                ch, records, source_cache, available_keys, style, dna
             )
             if canvas_path is None or canvas_path.bounds is None:
                 continue
             if is_hangul:
                 has_korean = True
-            font_path = canvas_to_font_path(
-                canvas_path, ascender=ASCENDER, style=style, codepoint=ord(ch), clockwise=True
-            )
+            font_path = self._to_final_font_path(canvas_path, ch, is_hangul, style, dna, clockwise=True)
             gname = _glyph_name(ch)
             glyph_order.append(gname)
             glyphs[gname] = draw_path_to_tt_glyph(font_path)
-            metrics[gname] = _compute_metrics_from_bounds(
-                font_path.bounds, is_hangul=is_hangul, tracking=style.tracking, explicit_advance=explicit_adv
+            metrics[gname] = compute_handwriting_metrics(
+                font_path.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
             )
             cmap[ord(ch)] = gname
+            if ch in _KERN_TRACKED_CHARS:
+                kern_paths[ch] = font_path
+
+            if style.enable_calt:
+                alt_fp = self._build_alt_font_path(ch, font_path, is_hangul, alt_cache, style, dna, clockwise=True)
+                if alt_fp is not None and alt_fp.bounds is not None:
+                    alt_name = f"{gname}.alt1"
+                    glyph_order.append(alt_name)
+                    glyphs[alt_name] = draw_path_to_tt_glyph(alt_fp)
+                    metrics[alt_name] = compute_handwriting_metrics(
+                        alt_fp.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
+                    )
+                    alt_pairs.append((gname, alt_name))
 
         fb = FontBuilder(unitsPerEm=UNITS_PER_EM, isTTF=True)
         fb.setupGlyphOrder(glyph_order)
@@ -255,6 +307,11 @@ class FontCompiler:
         fb.setupGlyf(glyphs)
         fb.setupHorizontalMetrics(metrics)
         _apply_standard_tables(fb, meta, style, has_korean=has_korean)
+
+        if style.auto_kerning and kern_paths:
+            attach_auto_kern_table(fb.font, kern_paths, metrics, cmap)
+        if style.enable_calt and alt_pairs:
+            attach_calt_gsub_feature(fb.font, alt_pairs)
 
         buf = io.BytesIO()
         fb.font.flavor = "woff2"
@@ -278,9 +335,10 @@ class FontCompiler:
 
         formats = formats or ["ttf", "otf", "woff2"]
         style = style_override or meta.style
+        dna = meta.style_dna if style.use_style_dna else None
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        source_cache = self._prepare_source_cache(records, weight_delta=style.stroke_weight)
+        source_cache, alt_cache = self._prepare_source_cache(records, weight_delta=style.stroke_weight)
         available_keys = set(source_cache.keys())
         target_chars = get_charset_characters(charset)
         has_korean = charset != "ascii"
@@ -298,12 +356,13 @@ class FontCompiler:
                 meta=meta,
                 records=records,
                 source_cache=source_cache,
+                alt_cache=alt_cache,
                 available_keys=available_keys,
                 target_chars=target_chars,
                 style=style,
+                dna=dna,
                 has_korean=has_korean,
                 build_mode=build_mode,
-                proc=proc,
             )
             peak_rss = max(peak_rss, proc.memory_info().rss)
 
@@ -328,11 +387,12 @@ class FontCompiler:
                 meta=meta,
                 records=records,
                 source_cache=source_cache,
+                alt_cache=alt_cache,
                 available_keys=available_keys,
                 target_chars=target_chars,
                 style=style,
+                dna=dna,
                 has_korean=has_korean,
-                proc=proc,
             )
             peak_rss = max(peak_rss, proc.memory_info().rss)
             otf_path = output_dir / f"{base_filename}.otf"
@@ -356,12 +416,13 @@ class FontCompiler:
         meta: ProjectMeta,
         records: dict[str, GlyphRecord],
         source_cache: dict[str, tuple[pathops.Path, tuple[float, float, float, float]]],
+        alt_cache: dict[str, pathops.Path],
         available_keys: set[str],
         target_chars: list[str],
         style: StyleSettings,
+        dna: StyleDNA | None,
         has_korean: bool,
         build_mode: Literal["flatten", "composite"],
-        proc: psutil.Process,
     ) -> TTFont:
         glyph_order: list[str] = [".notdef", "space"]
         glyphs: dict[str, object] = {
@@ -373,8 +434,9 @@ class FontCompiler:
             "space": (max(220, 360 + style.tracking), 0),
         }
         cmap: dict[int, str] = {0x20: "space"}
+        kern_paths: dict[str, pathops.Path] = {}
+        alt_pairs: list[tuple[str, str]] = []
 
-        # In composite mode, emit unmapped internal component glyphs for every Jamo once!
         comp_name_map: dict[str, str] = {}
         if build_mode == "composite":
             for key, (c_path, _) in source_cache.items():
@@ -393,9 +455,11 @@ class FontCompiler:
             gname = _glyph_name(ch)
             direct_key = f"char:{ch}"
 
-            # Composite fast path for composed Hangul syllables (when not directly overridden)
+            # Composite fast path (skip for the ~40 kerning/calt chars so we get exact contour profiles!)
+            need_exact_path = (ch in _KERN_TRACKED_CHARS) or (style.enable_calt and ch in _CALT_HANGUL_FREQ)
             if (
                 build_mode == "composite"
+                and not need_exact_path
                 and direct_key not in source_cache
                 and decompose_syllable(ch) is not None
             ):
@@ -409,12 +473,12 @@ class FontCompiler:
                     comp_ops: list[tuple[str, tuple[float, float, float, float, float, float]]] = []
                     for pl in placements:
                         _, src_bounds = source_cache[pl.glyph_key]
+                        slot = calibrate_slot_with_dna(pl.slot, pl.role, dna)
                         sx, sy, tx, ty = self.composer.compute_slot_transform(
-                            src_bounds, pl.slot, jamo_scale=style.jamo_scale
+                            src_bounds, slot, jamo_scale=style.jamo_scale
                         )
                         sx *= scale_j
                         sy *= scale_j
-                        # TrueType 2.14 fixed-point scale limit is [-2.0, 1.9999]
                         if max(abs(sx), abs(sy), abs(slant_tan * sy)) >= 1.92:
                             can_composite = False
                             break
@@ -422,34 +486,46 @@ class FontCompiler:
                         dy = ASCENDER * (1.0 - sy) - ty + dy_j
                         yx = slant_tan * sy
                         comp_ops.append((comp_name_map[pl.glyph_key], (sx, 0.0, yx, sy, dx, dy)))
-                        x_min_acc = min(x_min_acc, pl.slot.x + dx_j)
-                        x_max_acc = max(x_max_acc, pl.slot.x + pl.slot.w + dx_j)
+                        x_min_acc = min(x_min_acc, slot.x + dx_j)
+                        x_max_acc = max(x_max_acc, slot.x + slot.w + dx_j)
 
                     if can_composite and comp_ops:
                         for comp_gname, mat in comp_ops:
                             tt_pen.addComponent(comp_gname, mat)
                         glyph_order.append(gname)
                         glyphs[gname] = tt_pen.glyph()
-                        adv = max(300, self.composer.hangul_advance_width + style.tracking)
-                        metrics[gname] = (adv, int(round(x_min_acc)))
+                        metrics[gname] = compute_handwriting_metrics(
+                            (x_min_acc, 0.0, x_max_acc, 780.0), is_hangul=True, style=style
+                        )
                         cmap[ord(ch)] = gname
                         continue
 
-            # Standard flattened path (or fallback when composite scale exceeds 2.14 limit)
             canvas_path, is_hangul, explicit_adv = self._assemble_char_canvas_path(
-                ch, records, source_cache, available_keys, style
+                ch, records, source_cache, available_keys, style, dna
             )
             if canvas_path is None or canvas_path.bounds is None:
                 continue
-            font_path = canvas_to_font_path(
-                canvas_path, ascender=ASCENDER, style=style, codepoint=ord(ch), clockwise=True
-            )
+            font_path = self._to_final_font_path(canvas_path, ch, is_hangul, style, dna, clockwise=True)
             glyph_order.append(gname)
             glyphs[gname] = draw_path_to_tt_glyph(font_path)
-            metrics[gname] = _compute_metrics_from_bounds(
-                font_path.bounds, is_hangul=is_hangul, tracking=style.tracking, explicit_advance=explicit_adv
+            metrics[gname] = compute_handwriting_metrics(
+                font_path.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
             )
             cmap[ord(ch)] = gname
+
+            if ch in _KERN_TRACKED_CHARS:
+                kern_paths[ch] = font_path
+
+            if style.enable_calt:
+                alt_fp = self._build_alt_font_path(ch, font_path, is_hangul, alt_cache, style, dna, clockwise=True)
+                if alt_fp is not None and alt_fp.bounds is not None:
+                    alt_name = f"{gname}.alt1"
+                    glyph_order.append(alt_name)
+                    glyphs[alt_name] = draw_path_to_tt_glyph(alt_fp)
+                    metrics[alt_name] = compute_handwriting_metrics(
+                        alt_fp.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
+                    )
+                    alt_pairs.append((gname, alt_name))
 
             if (idx + 1) % 500 == 0:
                 gc.collect()
@@ -460,6 +536,12 @@ class FontCompiler:
         fb.setupGlyf(glyphs)
         fb.setupHorizontalMetrics(metrics)
         _apply_standard_tables(fb, meta, style, has_korean=has_korean)
+
+        if style.auto_kerning and kern_paths:
+            attach_auto_kern_table(fb.font, kern_paths, metrics, cmap)
+        if style.enable_calt and alt_pairs:
+            attach_calt_gsub_feature(fb.font, alt_pairs)
+
         return fb.font
 
     def _build_otf(
@@ -467,11 +549,12 @@ class FontCompiler:
         meta: ProjectMeta,
         records: dict[str, GlyphRecord],
         source_cache: dict[str, tuple[pathops.Path, tuple[float, float, float, float]]],
+        alt_cache: dict[str, pathops.Path],
         available_keys: set[str],
         target_chars: list[str],
         style: StyleSettings,
+        dna: StyleDNA | None,
         has_korean: bool,
-        proc: psutil.Process,
     ) -> TTFont:
         glyph_order: list[str] = [".notdef", "space"]
         charstrings: dict[str, object] = {
@@ -483,24 +566,39 @@ class FontCompiler:
             "space": (max(220, 360 + style.tracking), 0),
         }
         cmap: dict[int, str] = {0x20: "space"}
+        kern_paths: dict[str, pathops.Path] = {}
+        alt_pairs: list[tuple[str, str]] = []
 
         for idx, ch in enumerate(target_chars):
             canvas_path, is_hangul, explicit_adv = self._assemble_char_canvas_path(
-                ch, records, source_cache, available_keys, style
+                ch, records, source_cache, available_keys, style, dna
             )
             if canvas_path is None or canvas_path.bounds is None:
                 continue
-            font_path = canvas_to_font_path(
-                canvas_path, ascender=ASCENDER, style=style, codepoint=ord(ch), clockwise=False
-            )
-            adv, lsb = _compute_metrics_from_bounds(
-                font_path.bounds, is_hangul=is_hangul, tracking=style.tracking, explicit_advance=explicit_adv
+            font_path = self._to_final_font_path(canvas_path, ch, is_hangul, style, dna, clockwise=False)
+            adv, lsb = compute_handwriting_metrics(
+                font_path.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
             )
             gname = _glyph_name(ch)
             glyph_order.append(gname)
             charstrings[gname] = draw_path_to_cff_charstring(font_path, width=adv)
             metrics[gname] = (adv, lsb)
             cmap[ord(ch)] = gname
+
+            if ch in _KERN_TRACKED_CHARS:
+                kern_paths[ch] = font_path
+
+            if style.enable_calt:
+                alt_fp = self._build_alt_font_path(ch, font_path, is_hangul, alt_cache, style, dna, clockwise=False)
+                if alt_fp is not None and alt_fp.bounds is not None:
+                    alt_name = f"{gname}.alt1"
+                    alt_adv, alt_lsb = compute_handwriting_metrics(
+                        alt_fp.bounds, is_hangul=is_hangul, style=style, explicit_advance=explicit_adv
+                    )
+                    glyph_order.append(alt_name)
+                    charstrings[alt_name] = draw_path_to_cff_charstring(alt_fp, width=alt_adv)
+                    metrics[alt_name] = (alt_adv, alt_lsb)
+                    alt_pairs.append((gname, alt_name))
 
             if (idx + 1) % 500 == 0:
                 gc.collect()
@@ -520,4 +618,10 @@ class FontCompiler:
         )
         fb.setupHorizontalMetrics(metrics)
         _apply_standard_tables(fb, meta, style, has_korean=has_korean)
+
+        if style.auto_kerning and kern_paths:
+            attach_auto_kern_table(fb.font, kern_paths, metrics, cmap)
+        if style.enable_calt and alt_pairs:
+            attach_calt_gsub_feature(fb.font, alt_pairs)
+
         return fb.font

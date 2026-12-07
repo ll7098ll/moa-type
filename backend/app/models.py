@@ -1,4 +1,4 @@
-"""Pydantic data models for HandFont Studio."""
+"""Pydantic data models for HandFont Studio v2.0."""
 
 from __future__ import annotations
 
@@ -34,11 +34,29 @@ class GlyphRecord(BaseModel):
     label: str  # Display character, e.g. "ㄱ", "A", "가"
     category: Literal["jamo_L", "jamo_V", "jamo_T", "ascii", "punct", "hangul_override"]
     strokes: list[StrokeData] = Field(default_factory=list)
+    # Additional real handwritten alternate variants captured from repeated sentence chars (for OpenType calt)
+    alternates: list[list[StrokeData]] = Field(default_factory=list)
     # Optional raw SVG path data (e.g. from vtracer scan/AI import) in 0..1000 top-left coords
     svg_paths: list[str] = Field(default_factory=list)
     source: Literal["canvas", "scan", "ai_import", "demo"] = "canvas"
     advance_width: Optional[int] = None
     updated_at: str = Field(default_factory=utc_now_iso)
+
+
+class StyleDNA(BaseModel):
+    """Measured personal handwriting fingerprint extracted from the user's natural sentences."""
+
+    calibrated: bool = False
+    aspect_ratio: float = Field(default=1.0, ge=0.75, le=1.25, description="Natural Hangul width/height ratio")
+    fill_scale: float = Field(default=0.95, ge=0.76, le=1.08, description="Natural compactness/size inside EM box")
+    detected_slant_deg: float = Field(default=0.0, ge=-12.0, le=12.0, description="Measured vertical stroke slant")
+    baseline_slope_deg: float = Field(default=0.0, ge=-6.0, le=6.0, description="Measured horizontal stroke upward tilt")
+    avg_stroke_size: float = Field(default=42.0, ge=14.0, le=95.0, description="Measured average pen stroke width")
+    l_width_ratio: float = Field(default=0.45, ge=0.32, le=0.58, description="Personal Choseong width ratio")
+    t_height_ratio: float = Field(default=0.31, ge=0.22, le=0.42, description="Personal Jongseong height ratio")
+    latin_cap_ratio: float = Field(default=0.80, ge=0.65, le=0.95, description="Optical Latin cap-height vs Hangul height")
+    latin_baseline_shift: float = Field(default=0.0, ge=-80.0, le=80.0, description="Optical vertical shift for Latin/Digits")
+    sample_count: int = Field(default=0, ge=0)
 
 
 class StyleSettings(BaseModel):
@@ -50,6 +68,10 @@ class StyleSettings(BaseModel):
     line_height: float = Field(default=1.35, ge=1.0, le=2.2, description="Line height multiplier")
     jitter: float = Field(default=0.0, ge=0.0, le=1.0, description="Natural handwriting baseline/scale micro-variation")
     jamo_scale: float = Field(default=1.0, ge=0.75, le=1.25, description="Global Jamo glyph scale multiplier")
+    use_style_dna: bool = Field(default=True, description="Apply personal StyleDNA layout & optical baseline calibration")
+    proportional_hangul: bool = Field(default=True, description="Use natural variable-width Hangul spacing")
+    auto_kerning: bool = Field(default=True, description="Compute contour-profile kerning (Latin + Mixed Hangul/Digit)")
+    enable_calt: bool = Field(default=True, description="Generate OpenType GSUB calt contextual alternates")
 
 
 class ProjectMeta(BaseModel):
@@ -64,6 +86,7 @@ class ProjectMeta(BaseModel):
     version: str = "1.000"
     license_text: str = "Personal / SIL Open Font License 1.1"
     style: StyleSettings = Field(default_factory=StyleSettings)
+    style_dna: StyleDNA = Field(default_factory=StyleDNA)
     created_at: str = Field(default_factory=utc_now_iso)
     updated_at: str = Field(default_factory=utc_now_iso)
 
@@ -85,6 +108,7 @@ class ProjectUpdateRequest(BaseModel):
     version: Optional[str] = None
     license_text: Optional[str] = None
     style: Optional[StyleSettings] = None
+    style_dna: Optional[StyleDNA] = None
 
 
 class PreviewRequest(BaseModel):
@@ -141,12 +165,12 @@ class ManualCornersRequest(BaseModel):
 
     corners: list[list[float]] = Field(min_length=4, max_length=4)
     threshold_bias: int = Field(default=10, ge=-40, le=50)
-    template_type: Literal["quick_jamo", "pro_jamo", "ascii", "ai_50"] = "quick_jamo"
+    template_type: Literal["golden_5line", "quick_jamo", "pro_jamo", "ascii", "ai_50"] = "golden_5line"
     page_index: int = Field(default=0, ge=0, le=20)
 
 
 class SentenceSyllableInput(BaseModel):
-    """A single syllable written inside the Sentence Extractor grid."""
+    """A single character written inside the Golden 5-Line / Sentence Extractor grid."""
 
     char: str = Field(min_length=1, max_length=1)
     strokes: list[StrokeData] = Field(default_factory=list)
@@ -156,7 +180,10 @@ class SentenceSyllableInput(BaseModel):
 class SentenceExtractRequest(BaseModel):
     items: list[SentenceSyllableInput] = Field(min_length=1)
     save_syllable_overrides: bool = Field(
-        default=False,
+        default=True,
         description="Also save each written Hangul syllable directly as a syllable override",
     )
-
+    apply_style_dna: bool = Field(
+        default=True,
+        description="Calibrate and save personal StyleDNA into the project",
+    )

@@ -3,10 +3,12 @@ import type {
   CatalogResponse,
   GlyphRecord,
   HealthInfo,
+  PaperTemplateType,
   ProjectMeta,
   ScanResponse,
   SentenceExtractResponse,
   SentenceSyllablePayload,
+  StyleDNA,
   StyleSettings,
 } from './types';
 
@@ -37,6 +39,10 @@ export const api = {
 
   listProjects(): Promise<ProjectMeta[]> {
     return jsonFetch<ProjectMeta[]>('/api/projects');
+  },
+
+  getProject(projectId: string): Promise<ProjectMeta> {
+    return jsonFetch<ProjectMeta>(`/api/projects/${encodeURIComponent(projectId)}`);
   },
 
   createProject(payload: {
@@ -150,7 +156,7 @@ export const api = {
 
   async scanTemplate(params: {
     file: File;
-    templateType: 'quick_jamo' | 'pro_jamo' | 'ascii' | 'ai_50';
+    templateType: PaperTemplateType;
     pageIndex: number;
     thresholdBias: number;
     manualCorners?: number[][];
@@ -208,18 +214,24 @@ export const api = {
   applySentence(
     projectId: string,
     items: SentenceSyllablePayload[],
-    saveSyllableOverrides = true
+    saveSyllableOverrides = true,
+    applyStyleDna = true
   ): Promise<{
     saved_count: number;
     coverage_summary: SentenceExtractResponse['coverage_summary'];
     missing_base_keys: string[];
+    style_dna?: StyleDNA;
   }> {
     return jsonFetch(
       `/api/projects/${encodeURIComponent(projectId)}/apply-sentence`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items, save_syllable_overrides: saveSyllableOverrides }),
+        body: JSON.stringify({
+          items,
+          save_syllable_overrides: saveSyllableOverrides,
+          apply_style_dna: applyStyleDna,
+        }),
       }
     );
   },

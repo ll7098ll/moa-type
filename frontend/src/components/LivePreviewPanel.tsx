@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, RotateCcw, Sliders, Sparkles } from 'lucide-react';
 import { api } from '../api';
-import type { StyleSettings } from '../types';
+import type { StyleDNA, StyleSettings } from '../types';
 
 interface LivePreviewPanelProps {
   projectId: string;
   style: StyleSettings;
+  styleDna?: StyleDNA;
   revision: number;
   overrideKeys: Set<string>;
   onStyleChange: (next: StyleSettings) => void;
@@ -19,6 +20,10 @@ const DEFAULT_STYLE: StyleSettings = {
   line_height: 1.35,
   jitter: 0,
   jamo_scale: 1.0,
+  use_style_dna: true,
+  proportional_hangul: true,
+  auto_kerning: true,
+  enable_calt: true,
 };
 
 const PANGRAMS = [
@@ -31,6 +36,7 @@ const PANGRAMS = [
 export const LivePreviewPanel: React.FC<LivePreviewPanelProps> = ({
   projectId,
   style,
+  styleDna,
   revision,
   overrideKeys,
   onStyleChange,
@@ -140,6 +146,8 @@ export const LivePreviewPanel: React.FC<LivePreviewPanelProps> = ({
               fontFamily: fontFamilyName,
               fontSize: `${fontSize}px`,
               lineHeight: style.line_height,
+              fontKerning: style.auto_kerning ? 'normal' : 'none',
+              fontFeatureSettings: `"calt" ${style.enable_calt ? 1 : 0}, "kern" ${style.auto_kerning ? 1 : 0}`,
             }}
             className="w-full bg-transparent outline-none resize-y text-stone-900 placeholder:text-stone-300"
           />
@@ -203,6 +211,35 @@ export const LivePreviewPanel: React.FC<LivePreviewPanelProps> = ({
           >
             <RotateCcw className="w-3 h-3" /> 초기화
           </button>
+        </div>
+
+        {/* Pro OpenType & StyleDNA Switches */}
+        <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+          {(
+            [
+              ['use_style_dna', styleDna?.calibrated ? '필체 DNA 보정 (측정됨)' : '필체 DNA 보정'],
+              ['proportional_hangul', '한글 가변폭 자간'],
+              ['auto_kerning', '윤곽선 자동 커닝 (kern)'],
+              ['enable_calt', 'OpenType 반복변형 (calt)'],
+            ] as const
+          ).map(([field, label]) => (
+            <label
+              key={field}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer font-medium transition ${
+                style[field]
+                  ? 'bg-amber-50 border-amber-300 text-amber-950'
+                  : 'bg-stone-50 border-stone-200 text-stone-500'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={style[field]}
+                onChange={(e) => onStyleChange({ ...style, [field]: e.target.checked })}
+                className="accent-stone-900"
+              />
+              <span className="truncate">{label}</span>
+            </label>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 text-xs">

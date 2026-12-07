@@ -42,6 +42,10 @@ export function App() {
     line_height: 1.35,
     jitter: 0,
     jamo_scale: 1.0,
+    use_style_dna: true,
+    proportional_hangul: true,
+    auto_kerning: true,
+    enable_calt: true,
   });
 
   const [mainTab, setMainTab] = useState<MainTab>('sentence');
@@ -335,7 +339,11 @@ export function App() {
             projectId={activeProject.id}
             presets={catalog?.sentence_presets ?? []}
             onApplied={async (summary) => {
-              const g = await api.listGlyphs(activeProject.id);
+              const [updatedMeta, g] = await Promise.all([
+                api.getProject(activeProject.id),
+                api.listGlyphs(activeProject.id),
+              ]);
+              setActiveProject(updatedMeta);
               setGlyphs(g);
               setRevision((r) => r + 1);
               flash(summary);
@@ -521,6 +529,7 @@ export function App() {
               <LivePreviewPanel
                 projectId={activeProject.id}
                 style={style}
+                styleDna={activeProject.style_dna}
                 revision={revision}
                 overrideKeys={overrideKeySet}
                 onStyleChange={setStyle}

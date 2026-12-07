@@ -10,7 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api';
-import type { GlyphRecord, ScanResponse } from '../types';
+import type { GlyphRecord, PaperTemplateType, ScanResponse } from '../types';
 
 interface PaperScannerPanelProps {
   projectId: string;
@@ -19,11 +19,12 @@ interface PaperScannerPanelProps {
 }
 
 const TEMPLATE_OPTIONS: {
-  id: 'quick_jamo' | 'pro_jamo' | 'ascii' | 'ai_50';
+  id: PaperTemplateType;
   label: string;
   desc: string;
   pages: number;
 }[] = [
+  { id: 'golden_5line', label: '★ 골든 5줄 풀세트', desc: '한글·영문·숫자·기호 한 번에 (A4 4장)', pages: 4 },
   { id: 'quick_jamo', label: 'Quick 자소 (67개)', desc: '초성19+중성21+종성27 (A4 2장)', pages: 2 },
   { id: 'pro_jamo', label: 'Pro 8벌식 (344개)', desc: '문맥별 정밀 8벌식 자소 (A4 10장)', pages: 10 },
   { id: 'ascii', label: '영문·숫자·기호 (108개)', desc: 'ASCII + 한국어 문장부호 (A4 4장)', pages: 4 },
@@ -35,9 +36,7 @@ export const PaperScannerPanel: React.FC<PaperScannerPanelProps> = ({
   projectName,
   onImported,
 }) => {
-  const [templateType, setTemplateType] = useState<'quick_jamo' | 'pro_jamo' | 'ascii' | 'ai_50'>(
-    'quick_jamo'
-  );
+  const [templateType, setTemplateType] = useState<PaperTemplateType>('golden_5line');
   const [pageIndex, setPageIndex] = useState(0);
   const [thresholdBias, setThresholdBias] = useState(10);
   const [file, setFile] = useState<File | null>(null);
@@ -146,7 +145,7 @@ export const PaperScannerPanel: React.FC<PaperScannerPanelProps> = ({
           검은색 볼펜·만년필·사인펜으로 작성한 뒤 스캔하거나 스마트폰으로 촬영해 올려주세요.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {TEMPLATE_OPTIONS.map((tpl) => (
             <div
               key={tpl.id}

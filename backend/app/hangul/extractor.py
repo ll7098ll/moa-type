@@ -1,16 +1,12 @@
-"""Sentence-to-Jamo Automatic Stroke Extractor & 67-Jamo Derived Synthesizer.
-
-Lets users write a single natural Korean sentence (e.g. 18-20 chars covering all 14 basic consonants
-and 10 basic vowels), splits each syllable's strokes into Choseong (L), Jungseong (V), and
-Jongseong (T) using 8-set spatial slots + chronological DP alignment, and synthesizes all
-67 base Jamo (double consonants, complex vowels, cluster batchims) automatically!
+"""Golden 5-Line Multilingual Sentence Extractor, Contextual Multi-Set Jamo Splitter,
+Alternate Capture (OpenType calt), and Personal Style DNA Analyzer.
 """
 
 from __future__ import annotations
 
 import copy
 import math
-from dataclasses import dataclass
+import statistics
 
 from app.hangul.charset import (
     CHOSEONG,
@@ -19,27 +15,82 @@ from app.hangul.charset import (
     decompose_syllable,
 )
 from app.hangul.composer import HangulComposer, SlotBox
-from app.models import GlyphRecord, StrokeData
+from app.models import GlyphRecord, StrokeData, StyleDNA
 
-# Curated 1-sentence Korean presets with 100% coverage of all 14 basic consonants & 10 basic vowels
+# Golden 5-Line Pack: ~3-5 minutes to capture authentic Hangul (multi-set!) + English + Digits + Symbols
+GOLDEN_5LINE_LINES: list[dict] = [
+    {
+        "id": "ko_core",
+        "step": 1,
+        "title": "1줄 · 한글 핵심 20자 (14자음 + 10모음 전체)",
+        "text": "다람쥐 헌 쳇바퀴에 타고파 푸른 별빛 유자향 요정",
+        "script": "hangul",
+        "tip": "평소 쓰던 자연스러운 속도와 크기로 써 주세요.",
+    },
+    {
+        "id": "ko_context",
+        "step": 2,
+        "title": "2줄 · 한글 문맥 다중벌 16자 (받침·쌍자음·복합모음)",
+        "text": "꿈꾸는 맑은 강물 위로 뾰족한 궭뙇 찰칵",
+        "script": "hangul",
+        "tip": "같은 자음이라도 받침·모음에 따라 달라지는 본인만의 8벌식 변형을 추출합니다.",
+    },
+    {
+        "id": "en_lower",
+        "step": 3,
+        "title": "3줄 · 영문 소문자 팬그램 (a~z 26자 전부)",
+        "text": "The quick brown fox jumps over the lazy dog",
+        "script": "latin_lower",
+        "tip": "반복되는 e, o, r 등은 자동으로 OpenType 문맥 변형(calt)으로 저장됩니다.",
+    },
+    {
+        "id": "en_upper",
+        "step": 4,
+        "title": "4줄 · 영문 대문자 팬그램 (A~Z 26자 전부)",
+        "text": "PACK MY BOX WITH FIVE DOZEN LIQUOR JUGS",
+        "script": "latin_upper",
+        "tip": "한글 높이에 맞춰 광학 기준선(Optical Baseline)이 자동 정렬됩니다.",
+    },
+    {
+        "id": "digits_punct",
+        "step": 5,
+        "title": "5줄 · 숫자 & 자주 쓰는 기호 (22자)",
+        "text": "0123456789 !?.,-+~()@/:",
+        "script": "digits_punct",
+        "tip": "숫자·기호까지 본인 손글씨로 통일해 문서·다이어리 완성도를 높입니다.",
+    },
+]
+
 SENTENCE_PRESETS: list[dict] = [
     {
+        "id": "golden_5line",
+        "title": "골든 5줄 풀세트 (한글 2줄 + 영문 대·소 + 숫자·기호)",
+        "text": "\n".join(line["text"] for line in GOLDEN_5LINE_LINES),
+        "description": "3~5분 투자로 한글 11,172자(문맥별 다중벌) + 영문 52자 + 숫자·기호 + 필체 DNA까지 전부 내 손글씨로 완성합니다.",
+        "lines": GOLDEN_5LINE_LINES,
+    },
+    {
         "id": "perfect_20",
-        "title": "완벽 1문장 (20자 · 14자음 + 10모음 100% 추출)",
+        "title": "한글 초간단 1문장 (20자 · 1분 완성)",
         "text": "다람쥐 헌 쳇바퀴에 타고파 푸른 별빛 유자향 요정",
-        "description": "딱 20글자만 쓰면 모든 기본 자음·모음이 추출되고 쌍자음·복합모음·겹받침까지 자동 합성되어 11,172자가 완성됩니다.",
+        "description": "한글 20글자만으로 14자음 + 10모음을 추출해 11,172자를 즉시 완성합니다.",
+        "lines": [GOLDEN_5LINE_LINES[0]],
     },
     {
         "id": "pangram_classic",
         "title": "클래식 팬그램 + 모음 보완 (19자)",
         "text": "키스의 고유조건은 뾰족한 밭 며느리 츄파춥스 야",
-        "description": "한국어 대표 팬그램에 부족한 모음만 살짝 보탠 자연스러운 한 줄입니다.",
-    },
-    {
-        "id": "quick_hello",
-        "title": "초간단 체험 문장 (10자 · 맛보기)",
-        "text": "안녕하세요 내 손글씨체",
-        "description": "10초 만에 내 필체 느낌을 테스트해 볼 수 있는 초간단 문장입니다 (미포함 자소는 자동 보완 가능).",
+        "description": "한국어 대표 팬그램에 부족한 모음만 보탠 한 줄입니다.",
+        "lines": [
+            {
+                "id": "classic",
+                "step": 1,
+                "title": "클래식 팬그램 19자",
+                "text": "키스의 고유조건은 뾰족한 밭 며느리 츄파춥스 야",
+                "script": "hangul",
+                "tip": "자연스러운 필순으로 작성해 주세요.",
+            }
+        ],
     },
 ]
 
@@ -63,8 +114,6 @@ CONSONANT_PAIR_DERIVATION: dict[str, tuple[str, str]] = {
     "ㅄ": ("ㅂ", "ㅅ"),
 }
 
-# Complex vowels derived by composing two base vowels into their canonical 0..1000 layout
-# Format: target_vowel -> list of (base_vowel_char, target_slot_in_0_1000)
 VOWEL_COMPOSITION_DERIVATION: dict[str, list[tuple[str, tuple[float, float, float, float]]]] = {
     "ㅐ": [("ㅏ", (220, 130, 390, 740)), ("ㅣ", (650, 130, 140, 740))],
     "ㅒ": [("ㅑ", (200, 130, 410, 740)), ("ㅣ", (650, 130, 140, 740))],
@@ -111,7 +160,6 @@ def _transform_strokes(
     ty: float,
     size_scale: float | None = None,
 ) -> list[StrokeData]:
-    """Return a deep-transformed copy of StrokeData list in 0..1000 space."""
     s_factor = size_scale if size_scale is not None else min(1.15, max(0.65, math.sqrt(abs(sx * sy))))
     out: list[StrokeData] = []
     for s in strokes:
@@ -166,24 +214,16 @@ def normalize_strokes_to_box(
 
 
 def _point_slot_cost(x: float, y: float, slot: SlotBox, role: str, v_group: str) -> float:
-    """Compute geometric mismatch cost of placing point (x, y) into `slot`."""
     cx = slot.x + slot.w * 0.5
     cy = slot.y + slot.h * 0.5
-
-    # Distance to slot rectangle (0 if strictly inside!)
     dx_out = max(0.0, slot.x - x, x - (slot.x + slot.w))
     dy_out = max(0.0, slot.y - y, y - (slot.y + slot.h))
     outside_dist = math.hypot(dx_out, dy_out)
-
-    # Normalized distance to slot center
     center_dist = math.hypot((x - cx) / max(slot.w, 80.0), (y - cy) / max(slot.h, 80.0))
 
-    # For complex vowels (ㅘ, ㅝ, ㅢ...), the vowel wraps around the bottom & right of the Choseong pocket!
     if role == "V" and v_group.startswith("complex"):
-        # Points inside the upper-left Choseong pocket incur extra penalty for V
         if x < 510 and y < 440:
             outside_dist += 220.0
-
     return outside_dist * 1.8 + center_dist * 110.0
 
 
@@ -195,7 +235,6 @@ def _stroke_role_cost(
 ) -> float:
     if not norm_pts:
         return 1000.0
-    # Sample up to 16 evenly spaced points along the stroke
     step = max(1, len(norm_pts) // 16)
     sample = norm_pts[::step]
     return sum(_point_slot_cost(x, y, slot, role, v_group) for x, y in sample) / len(sample)
@@ -223,7 +262,6 @@ def split_syllable_strokes(
         for r in roles
     }
 
-    # Normalize the written syllable into canonical Hangul bounds [95..885, 100..880]
     overall = _strokes_bounds(strokes)
     if overall is None:
         return ["L"] * len(strokes)
@@ -242,18 +280,14 @@ def split_syllable_strokes(
     n = len(strokes)
     k = len(roles)
 
-    # Cost matrix: costs[i][r_idx]
     costs = [
         [_stroke_role_cost(norm_strokes_pts[i], role_slots[roles[r_idx]], roles[r_idx], v_group) for r_idx in range(k)]
         for i in range(n)
     ]
 
-    # Case 1: Fewer strokes than roles -> greedy spatial match
     if n < k:
         return [roles[min(range(k), key=lambda r: costs[i][r])] for i in range(n)]
 
-    # Case 2: Chronological Monotonic DP Partition (L... -> V... -> T...)
-    # Find optimal contiguous partition of 0..n-1 into k non-empty blocks
     dp_assignment: list[str] = []
     dp_best_cost = float("inf")
 
@@ -272,7 +306,6 @@ def split_syllable_strokes(
                     dp_best_cost = c
                     dp_assignment = ["L"] * s1 + ["V"] * (s2 - s1) + ["T"] * (n - s2)
 
-    # Case 3: Out-of-order spatial override only if user wrote strokes dramatically out of order (>35% cheaper)
     spatial_assignment = [roles[min(range(k), key=lambda r: costs[i][r])] for i in range(n)]
     spatial_cost = sum(min(costs[i]) for i in range(n))
     if set(spatial_assignment) == set(roles) and spatial_cost < dp_best_cost * 0.65:
@@ -281,25 +314,150 @@ def split_syllable_strokes(
     return dp_assignment
 
 
+def analyze_style_dna(
+    items: list[dict],
+    role_map: list[list[str]],
+) -> StyleDNA:
+    """Measure the writer's personal handwriting Style DNA from natural written characters."""
+    aspect_ratios: list[float] = []
+    fill_scales: list[float] = []
+    vertical_slants: list[float] = []
+    horiz_slopes: list[float] = []
+    stroke_sizes: list[float] = []
+    l_width_ratios: list[float] = []
+    t_height_ratios: list[float] = []
+
+    hangul_heights: list[float] = []
+    hangul_bottoms: list[float] = []
+    latin_cap_heights: list[float] = []
+    latin_cap_bottoms: list[float] = []
+
+    sample_count = 0
+
+    for item, roles in zip(items, role_map):
+        ch = item["char"]
+        strokes = [
+            s if isinstance(s, StrokeData) else StrokeData.model_validate(s)
+            for s in item.get("strokes", [])
+        ]
+        if not strokes:
+            continue
+        bounds = _strokes_bounds(strokes)
+        if bounds is None:
+            continue
+        sample_count += 1
+        x0, y0, x1, y1 = bounds
+        w = max(x1 - x0, 20.0)
+        h = max(y1 - y0, 20.0)
+
+        for s in strokes:
+            stroke_sizes.append(float(s.size))
+            pts = _stroke_xy_points(s)
+            if len(pts) >= 2:
+                dx = pts[-1][0] - pts[0][0]
+                dy = pts[-1][1] - pts[0][1]
+                dist = math.hypot(dx, dy)
+                if dist >= 120.0:
+                    # Predominantly vertical stroke -> measure slant angle (top-to-bottom)
+                    if abs(dy) > abs(dx) * 2.2:
+                        # Positive slant = leaning right (top x > bottom x -> dx < 0 when dy > 0)
+                        sign = 1.0 if dy > 0 else -1.0
+                        ang = math.degrees(math.atan2(-dx * sign, abs(dy)))
+                        if -18.0 <= ang <= 18.0:
+                            vertical_slants.append(ang)
+                    # Predominantly horizontal stroke -> measure natural upward/downward tilt
+                    elif abs(dx) > abs(dy) * 2.2:
+                        sign = 1.0 if dx > 0 else -1.0
+                        # Upward right tilt in top-left coords => dy < 0 => positive upward angle
+                        ang = math.degrees(math.atan2(-dy * sign, abs(dx)))
+                        if -10.0 <= ang <= 10.0:
+                            horiz_slopes.append(ang)
+
+        parts = decompose_syllable(ch)
+        if parts is not None:
+            aspect_ratios.append(w / h)
+            # Compare against canonical Hangul box ~780x780
+            fill_scales.append(max(w, h) / 780.0)
+            hangul_heights.append(h)
+            hangul_bottoms.append(y1)
+
+            l_strokes = [s for s, r in zip(strokes, roles) if r == "L"]
+            t_strokes = [s for s, r in zip(strokes, roles) if r == "T"]
+            if l_strokes and parts[1] in (0, 1, 2, 3, 4, 5, 6, 7, 20):
+                lb = _strokes_bounds(l_strokes)
+                if lb:
+                    l_width_ratios.append((lb[2] - lb[0]) / w)
+            if t_strokes and parts[2] > 0:
+                tb = _strokes_bounds(t_strokes)
+                if tb:
+                    t_height_ratios.append((tb[3] - tb[1]) / h)
+        elif "A" <= ch <= "Z" or "0" <= ch <= "9":
+            latin_cap_heights.append(h)
+            latin_cap_bottoms.append(y1)
+
+    if sample_count == 0:
+        return StyleDNA(calibrated=False)
+
+    def _med(vals: list[float], default: float, lo: float, hi: float) -> float:
+        if not vals:
+            return default
+        return round(max(lo, min(hi, statistics.median(vals))), 3)
+
+    aspect = _med(aspect_ratios, 1.0, 0.78, 1.20)
+    fill = _med(fill_scales, 0.95, 0.78, 1.06)
+    slant = _med(vertical_slants, 0.0, -10.0, 10.0)
+    slope = _med(horiz_slopes, 0.0, -5.0, 5.0)
+    avg_sz = _med(stroke_sizes, 42.0, 16.0, 88.0)
+    l_ratio = _med(l_width_ratios, 0.45, 0.34, 0.56)
+    t_ratio = _med(t_height_ratios, 0.31, 0.23, 0.40)
+
+    # Optical Latin cap-height & baseline alignment relative to user's Hangul metrics
+    if hangul_heights and latin_cap_heights:
+        h_med = statistics.median(hangul_heights)
+        c_med = statistics.median(latin_cap_heights)
+        cap_ratio = round(max(0.68, min(0.92, c_med / max(100.0, h_med))), 3)
+    else:
+        cap_ratio = 0.80
+
+    if hangul_bottoms and latin_cap_bottoms:
+        # Target optical baseline: Latin sits ~35 canvas units above Hangul bottom (centered optically)
+        hb_med = statistics.median(hangul_bottoms)
+        lb_med = statistics.median(latin_cap_bottoms)
+        ideal_latin_bottom = hb_med - 32.0
+        # Shift in font Y-up units = (lb_med - ideal_latin_bottom)
+        baseline_shift = round(max(-60.0, min(60.0, (lb_med - ideal_latin_bottom) * 0.5)), 1)
+    else:
+        baseline_shift = 0.0
+
+    return StyleDNA(
+        calibrated=True,
+        aspect_ratio=aspect,
+        fill_scale=fill,
+        detected_slant_deg=slant,
+        baseline_slope_deg=slope,
+        avg_stroke_size=avg_sz,
+        l_width_ratio=l_ratio,
+        t_height_ratio=t_ratio,
+        latin_cap_ratio=cap_ratio,
+        latin_baseline_shift=baseline_shift,
+        sample_count=sample_count,
+    )
+
+
 def extract_sentence_jamo(
     items: list[dict],
     composer: HangulComposer | None = None,
 ) -> dict:
-    """Extract Jamo from a list of `{char, strokes, roles?}` syllable drawings and synthesize all 67 Jamo.
-
-    Returns:
-      - `syllables`: per-syllable stroke role assignments (for interactive visual review!)
-      - `extracted_records`: dict[key -> GlyphRecord] directly extracted from the sentence
-      - `synthesized_records`: dict[key -> GlyphRecord] derived (double consonants, complex vowels, batchims)
-      - `missing_base_keys`: list of any basic Jamo still uncovered (if user wrote a very short sentence)
-      - `coverage_summary`: counts of direct vs synthesized vs missing out of 67
-    """
+    """Extract multi-set contextual Jamo, Latin/Digits, Alternates (calt), and Style DNA from sentences."""
     composer = composer or HangulComposer()
 
     syllable_reviews: list[dict] = []
-    # Collect candidate stroke lists per Jamo key: key -> list[(strokes, quality_score)]
-    candidates: dict[str, list[tuple[list[StrokeData], float]]] = {}
-    extracted_char_overrides: dict[str, GlyphRecord] = {}
+    role_map: list[list[str]] = []
+
+    # Candidate pools: key -> list[(strokes, quality_score)]
+    base_candidates: dict[str, list[tuple[list[StrokeData], float]]] = {}
+    pro_candidates: dict[str, list[tuple[list[StrokeData], float]]] = {}
+    direct_char_pools: dict[str, list[list[StrokeData]]] = {}
 
     for item in items:
         ch = item["char"]
@@ -309,20 +467,19 @@ def extract_sentence_jamo(
         ]
         if not strokes:
             syllable_reviews.append({"char": ch, "roles": [], "status": "empty"})
+            role_map.append([])
             continue
 
         parts = decompose_syllable(ch)
         if parts is None:
-            # Non-Hangul (ASCII/digit/punct) saved directly
-            cat = "ascii" if ord(ch) < 128 else "punct"
-            extracted_char_overrides[f"char:{ch}"] = GlyphRecord(
-                key=f"char:{ch}", label=ch, category=cat, strokes=strokes, source="canvas"  # type: ignore[arg-type]
-            )
+            direct_char_pools.setdefault(ch, []).append(strokes)
             syllable_reviews.append({"char": ch, "roles": ["CHAR"] * len(strokes), "status": "direct"})
+            role_map.append(["CHAR"] * len(strokes))
             continue
 
         l_idx, v_idx, t_idx = parts
-        # Respect user manual role overrides if provided, otherwise run automatic DP splitter!
+        _, l_set, v_set, t_set = composer.classify_syllable(l_idx, v_idx, t_idx)
+
         provided_roles = item.get("roles")
         if provided_roles and len(provided_roles) == len(strokes):
             roles = list(provided_roles)
@@ -330,51 +487,83 @@ def extract_sentence_jamo(
             roles = split_syllable_strokes(ch, strokes, composer=composer)
 
         syllable_reviews.append({"char": ch, "roles": roles, "status": "extracted"})
+        role_map.append(roles)
 
-        # Group strokes by assigned role
         grouped: dict[str, list[StrokeData]] = {"L": [], "V": [], "T": []}
         for s, r in zip(strokes, roles):
             if r in grouped:
                 grouped[r].append(s)
 
-        # Prefer simpler syllables (no batchim -> cleaner L and V) with higher quality score
         simplicity_bonus = 1.3 if t_idx == 0 else 1.0
 
         if grouped["L"]:
             norm_l = normalize_strokes_to_box(grouped["L"], (180, 180, 640, 640))
-            candidates.setdefault(f"jamo:L:{l_idx}:base", []).append((norm_l, simplicity_bonus))
+            base_candidates.setdefault(f"jamo:L:{l_idx}:base", []).append((norm_l, simplicity_bonus))
+            # Also save as exact contextual Pro-set variant! (e.g. 가=set0, 고=set1, 강=set5, 광=set7)
+            pro_candidates.setdefault(f"jamo:L:{l_idx}:{l_set}", []).append((norm_l, 1.2))
 
         if grouped["V"]:
             norm_v = normalize_strokes_to_box(grouped["V"], (160, 140, 680, 720))
-            candidates.setdefault(f"jamo:V:{v_idx}:base", []).append((norm_v, simplicity_bonus))
+            base_candidates.setdefault(f"jamo:V:{v_idx}:base", []).append((norm_v, simplicity_bonus))
+            pro_candidates.setdefault(f"jamo:V:{v_idx}:{v_set}", []).append((norm_v, 1.2))
 
         if t_idx > 0 and grouped["T"]:
             norm_t = normalize_strokes_to_box(grouped["T"], (180, 180, 640, 640))
-            candidates.setdefault(f"jamo:T:{t_idx}:base", []).append((norm_t, 1.1))
+            base_candidates.setdefault(f"jamo:T:{t_idx}:base", []).append((norm_t, 1.1))
+            if t_set:
+                pro_candidates.setdefault(f"jamo:T:{t_idx}:{t_set}", []).append((norm_t, 1.2))
 
-    # Pick the best candidate for each directly extracted Jamo
-    direct_records: dict[str, GlyphRecord] = dict(extracted_char_overrides)
-    for key, cand_list in candidates.items():
-        # Highest quality score; tie-break by larger total stroke count (less likely clipped)
-        best_strokes = max(cand_list, key=lambda x: (x[1], len(x[0])))[0]
-        _, role, idx_str, _ = key.split(":")
-        idx = int(idx_str)
-        if role == "L":
-            label, category = CHOSEONG[idx], "jamo_L"
-        elif role == "V":
-            label, category = JUNGSEONG[idx], "jamo_V"
-        else:
-            label, category = JONGSEONG[idx], "jamo_T"
+    # Measure Personal Style DNA across all written items!
+    style_dna = analyze_style_dna(items, role_map)
 
-        direct_records[key] = GlyphRecord(
-            key=key,
-            label=label,
-            category=category,  # type: ignore[arg-type]
-            strokes=best_strokes,
+    direct_records: dict[str, GlyphRecord] = {}
+    alternates_captured = 0
+
+    # 1. Save direct Latin, Digits, Punctuation (capturing 2nd/3rd occurrences as real OpenType `calt` alternates!)
+    for ch, stroke_lists in direct_char_pools.items():
+        cat = "ascii" if ord(ch) < 128 else "punct"
+        primary = stroke_lists[0]
+        alts = stroke_lists[1:3]  # Keep up to 2 real handwritten alternate variants!
+        alternates_captured += len(alts)
+        direct_records[f"char:{ch}"] = GlyphRecord(
+            key=f"char:{ch}",
+            label=ch,
+            category=cat,  # type: ignore[arg-type]
+            strokes=primary,
+            alternates=alts,
             source="canvas",
         )
 
-    # Build lookup of extracted basic consonants & vowels by character for derived synthesis
+    # 2. Pick primary + alternate variants for base Jamo AND contextual Pro-set Jamo
+    def _commit_jamo_pool(pool: dict[str, list[tuple[list[StrokeData], float]]]) -> int:
+        alt_cnt = 0
+        for key, cand_list in pool.items():
+            ranked = sorted(cand_list, key=lambda x: (x[1], len(x[0])), reverse=True)
+            best_strokes = ranked[0][0]
+            alts = [r[0] for r in ranked[1:3]]
+            alt_cnt += len(alts)
+            _, role, idx_str, _ = key.split(":")
+            idx = int(idx_str)
+            if role == "L":
+                label, category = CHOSEONG[idx], "jamo_L"
+            elif role == "V":
+                label, category = JUNGSEONG[idx], "jamo_V"
+            else:
+                label, category = JONGSEONG[idx], "jamo_T"
+            direct_records[key] = GlyphRecord(
+                key=key,
+                label=label,
+                category=category,  # type: ignore[arg-type]
+                strokes=best_strokes,
+                alternates=alts,
+                source="canvas",
+            )
+        return alt_cnt
+
+    alternates_captured += _commit_jamo_pool(base_candidates)
+    _commit_jamo_pool(pro_candidates)
+
+    # 3. Synthesize missing base Jamo (double consonants, complex vowels, missing batchims)
     consonant_pool: dict[str, list[StrokeData]] = {}
     for i, ch in enumerate(CHOSEONG):
         k = f"jamo:L:{i}:base"
@@ -394,7 +583,6 @@ def extract_sentence_jamo(
 
     synthesized: dict[str, GlyphRecord] = {}
 
-    # 1. Synthesize missing Choseong (double consonants ㄲ, ㄸ, ㅃ, ㅆ, ㅉ or borrowed from Jongseong)
     for i, ch in enumerate(CHOSEONG):
         key = f"jamo:L:{i}:base"
         if key in direct_records:
@@ -413,7 +601,6 @@ def extract_sentence_jamo(
                 )
                 consonant_pool[ch] = left + right
 
-    # 2. Synthesize missing Jungseong (complex vowels ㅐ, ㅔ, ㅘ, ㅙ, ㅚ, ㅝ, ㅞ, ㅟ, ㅢ)
     for i, ch in enumerate(JUNGSEONG):
         key = f"jamo:V:{i}:base"
         if key in direct_records:
@@ -429,14 +616,12 @@ def extract_sentence_jamo(
                 )
                 vowel_pool[ch] = merged
 
-    # 3. Synthesize missing Jongseong (reuse Choseong consonants + pair cluster batchims ㄳ..ㅀ..ㅄ)
     for i in range(1, len(JONGSEONG)):
         ch = JONGSEONG[i]
         key = f"jamo:T:{i}:base"
         if key in direct_records:
             continue
         if ch in consonant_pool:
-            # Slightly flatten batchim proportion (natural Korean batchim geometry)
             bat = normalize_strokes_to_box(consonant_pool[ch], (160, 210, 680, 580), keep_aspect=True)
             synthesized[key] = GlyphRecord(
                 key=key, label=ch, category="jamo_T", strokes=bat, source="canvas"
@@ -458,20 +643,34 @@ def extract_sentence_jamo(
     covered = set(direct_records.keys()) | set(synthesized.keys())
     missing = [k for k in all_67_keys if k not in covered]
 
-    direct_jamo_count = sum(1 for k in direct_records if k.startswith("jamo:"))
+    direct_base_jamo = sum(1 for k in all_67_keys if k in direct_records)
+    pro_variant_count = sum(1 for k in direct_records if k.startswith("jamo:") and not k.endswith(":base"))
     synth_jamo_count = sum(1 for k in synthesized if k.startswith("jamo:"))
+
+    # Multilingual coverage telemetry
+    latin_lower_cnt = sum(1 for c in "abcdefghijklmnopqrstuvwxyz" if f"char:{c}" in direct_records)
+    latin_upper_cnt = sum(1 for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if f"char:{c}" in direct_records)
+    digits_cnt = sum(1 for c in "0123456789" if f"char:{c}" in direct_records)
+    punct_cnt = sum(1 for c in "!?.,-+~()@/:" if f"char:{c}" in direct_records)
 
     return {
         "syllables": syllable_reviews,
         "direct_records": {k: v.model_dump() for k, v in direct_records.items()},
         "synthesized_records": {k: v.model_dump() for k, v in synthesized.items()},
         "missing_base_keys": missing,
+        "style_dna": style_dna.model_dump(),
         "coverage_summary": {
             "total_base_jamo": 67,
-            "direct_extracted": direct_jamo_count,
+            "direct_extracted": direct_base_jamo,
+            "pro_contextual_extracted": pro_variant_count,
             "auto_synthesized": synth_jamo_count,
-            "covered_total": direct_jamo_count + synth_jamo_count,
+            "covered_total": direct_base_jamo + synth_jamo_count,
             "missing_count": len(missing),
             "ready_for_11172": len(missing) == 0,
+            "latin_lower": latin_lower_cnt,
+            "latin_upper": latin_upper_cnt,
+            "digits": digits_cnt,
+            "punct": punct_cnt,
+            "alternates_captured": alternates_captured,
         },
     }

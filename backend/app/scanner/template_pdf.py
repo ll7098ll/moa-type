@@ -19,12 +19,14 @@ from reportlab.pdfgen import canvas as pdf_canvas
 
 from app.hangul.charset import (
     AI_REFERENCE_50,
+    decompose_syllable,
     get_ascii_catalog,
     get_pro_jamo_catalog,
     get_quick_jamo_catalog,
 )
+from app.hangul.extractor import GOLDEN_5LINE_LINES
 
-TemplateType = Literal["quick_jamo", "pro_jamo", "ascii", "ai_50"]
+TemplateType = Literal["golden_5line", "quick_jamo", "pro_jamo", "ascii", "ai_50"]
 
 # Canonical warped image dimensions (pixels) spanning the centers of the 4 ArUco corner markers
 WARP_WIDTH = 1600
@@ -86,6 +88,23 @@ def _aruco_marker_png(marker_id: int, size_px: int = 180) -> ImageReader:
 
 
 def get_template_items(template_type: TemplateType) -> list[dict]:
+    if template_type == "golden_5line":
+        items: list[dict] = []
+        seen_idx = 0
+        for line in GOLDEN_5LINE_LINES:
+            for ch in line["text"]:
+                if not ch.strip():
+                    continue
+                is_h = decompose_syllable(ch) is not None
+                cat = "hangul_override" if is_h else ("ascii" if ord(ch) < 128 else "punct")
+                items.append({
+                    "key": f"char:{ch}",
+                    "label": ch,
+                    "category": cat,
+                    "hint": f"골든5줄 #{seen_idx + 1} ({line['id']})",
+                })
+                seen_idx += 1
+        return items
     if template_type == "quick_jamo":
         return get_quick_jamo_catalog()
     if template_type == "pro_jamo":
@@ -197,6 +216,7 @@ def generate_template_pdf_bytes(template_type: TemplateType, project_name: str =
         c.setFillColor(colors.HexColor("#1C1917"))
         c.setFont(kr_font, 12)
         title_map = {
+            "golden_5line": "골든 5줄 풀세트 템플릿 (한글·영문·숫자·기호)",
             "quick_jamo": "Quick 자소 템플릿 (67자소)",
             "pro_jamo": "Pro 8벌식 자소 템플릿",
             "ascii": "영문·숫자·기호 템플릿",

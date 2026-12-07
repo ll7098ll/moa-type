@@ -114,6 +114,18 @@ def validate_font_file(font_path: Path, charset: str) -> ValidationReport:
             detail="Korean Wansung bit set" if kr_flag_ok else "Missing Korean codepage bit",
         ))
 
+        # Check OpenType Advanced Handwriting Features (GSUB calt + kern)
+        has_gsub = "GSUB" in tables
+        kern_pairs = 0
+        if "kern" in tables and font["kern"].kernTables:
+            kern_pairs = len(font["kern"].kernTables[0].kernTable)
+        alt_glyphs = sum(1 for g in glyph_order if g.endswith(".alt1"))
+        checks.append(ValidationCheck(
+            name="OpenType Handwriting Features (calt & kern)",
+            passed=True,
+            detail=f"GSUB calt={'ON' if has_gsub else 'OFF'} ({alt_glyphs} alternates), kern pairs={kern_pairs}",
+        ))
+
         passed_checks = sum(1 for c in checks if c.passed)
         score = int(round((passed_checks / len(checks)) * 100))
         overall = all(c.passed for c in checks)

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { getStroke } from 'perfect-freehand';
 import {
+  Activity,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
 import { api } from '../api';
 import type {
   SentenceExtractResponse,
+  SentenceLine,
   SentencePreset,
   StrokeData,
 } from '../types';
@@ -34,6 +36,17 @@ const ROLE_STYLE: Record<string, { color: string; bg: string; label: string }> =
   T: { color: '#059669', bg: 'bg-emerald-100 text-emerald-800 border-emerald-300', label: '종성' },
   CHAR: { color: '#1C1917', bg: 'bg-stone-200 text-stone-800 border-stone-300', label: '문자' },
 };
+
+const FALLBACK_LINES: SentenceLine[] = [
+  {
+    id: 'ko_core',
+    step: 1,
+    title: '1줄 · 한글 핵심 20자',
+    text: '다람쥐 헌 쳇바퀴에 타고파 푸른 별빛 유자향 요정',
+    script: 'hangul',
+    tip: '평소 쓰던 자연스러운 속도와 크기로 써 주세요.',
+  },
+];
 
 function pointsToSvgPath(points: number[][]): string {
   if (!points.length) return '';
@@ -70,16 +83,26 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
   presets,
   onApplied,
 }) => {
-  const defaultSentence =
-    presets[0]?.text ?? '다람쥐 헌 쳇바퀴에 타고파 푸른 별빛 유자향 요정';
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(
+    presets[0]?.id ?? 'golden_5line'
+  );
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === selectedPresetId) ?? presets[0],
+    [presets, selectedPresetId]
+  );
 
-  const [sentence, setSentence] = useState(defaultSentence);
-  const [boxMap, setBoxMap] = useState<Record<number, BoxState>>({});
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [lines, setLines] = useState<SentenceLine[]>(
+    activePreset?.lines?.length ? activePreset.lines : FALLBACK_LINES
+  );
+  const [activeLineIdx, setActiveLineIdx] = useState(0);
+  const [boxMap, setBoxMap] = useState<Record<string, BoxState>>({});
+  const [activeCharIdx, setActiveCharIdx] = useState(0);
+
   const [activePoints, setActivePoints] = useState<number[][] | null>(null);
   const [penSize, setPenSize] = useState(40);
   const [thinning, setThinning] = useState(0.42);
   const [saveOverrides, setSaveOverrides] = useState(true);
+  const [applyStyleDna, setApplyStyleDna] = useState(true);
 
   const [extracting, setExtracting] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -89,27 +112,57 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const chars = useMemo(
-    () => Array.from(sentence).filter((ch) => ch.trim().length > 0),
-    [sentence]
-  );
-
-  const safeIdx = Math.min(activeIdx, Math.max(0, chars.length - 1));
-  const currentChar = chars[safeIdx] ?? '';
-  const currentBox = boxMap[safeIdx] ?? { strokes: [] };
-
-  const writtenCount = useMemo(
-    () => chars.filter((_, idx) => (boxMap[idx]?.strokes.length ?? 0) > 0).length,
-    [chars, boxMap]
-  );
-
-  const handleSentenceChange = (nextText: string) => {
-    setSentence(nextText);
+  const switchPreset = (preset: SentencePreset) => {
+    setSelectedPresetId(preset.id);
+    const nextLines =
+      preset.lines && preset.lines.length > 0
+        ? preset.lines
+        : [
+            {
+              id: preset.id,
+              step: 1,
+              title: preset.title,
+              text: preset.text,
+              script: 'hangul' as const,
+              tip: preset.description,
+            },
+          ];
+    setLines(nextLines);
+    setActiveLineIdx(0);
+    setActiveCharIdx(0);
     setBoxMap({});
-    setActiveIdx(0);
     setExtractResult(null);
     setStatusMsg(null);
   };
+
+  // Flatten all lines into indexed slots for seamless multi-line extraction
+  const lineCharLists = useMemo(
+    () => lines.map((l) => Array.from(l.text).filter((ch) => ch.trim().length > 0)),
+    [lines]
+  );
+
+  const safeLineIdx = Math.min(activeLineIdx, Math.max(0, lines.length - 1));
+  const currentLine = lines[safeLineIdx] ?? FALLBACK_LINES[0];
+  const currentChars = lineCharLists[safeLineIdx] ?? [];
+  const safeCharIdx = Math.min(activeCharIdx, Math.max(0, currentChars.length - 1));
+  const currentChar = currentChars[safeCharIdx] ?? '';
+  const currentBoxKey = `${safeLineIdx}:${safeCharIdx}`;
+  const currentBox = boxMap[currentBoxKey] ?? { strokes: [] };
+
+  const totalSlots = useMemo(
+    () => lineCharLists.reduce((acc, arr) => acc + arr.length, 0),
+    [lineCharLists]
+  );
+
+  const writtenTotal = useMemo(() => {
+    let cnt = 0;
+    lineCharLists.forEach((arr, li) => {
+      arr.forEach((_, ci) => {
+        if ((boxMap[`${li}:${ci}`]?.strokes.length ?? 0) > 0) cnt++;
+      });
+    });
+    return cnt;
+  }, [lineCharLists, boxMap]);
 
   const toCoords = (e: React.PointerEvent<SVGSVGElement>): [number, number, number] => {
     const rect = svgRef.current!.getBoundingClientRect();
@@ -145,10 +198,10 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
       streamline: 0.5,
     };
     setBoxMap((prev) => {
-      const prevBox = prev[safeIdx] ?? { strokes: [] };
+      const prevBox = prev[currentBoxKey] ?? { strokes: [] };
       return {
         ...prev,
-        [safeIdx]: { strokes: [...prevBox.strokes, stroke], roles: undefined },
+        [currentBoxKey]: { strokes: [...prevBox.strokes, stroke], roles: undefined },
       };
     });
     setActivePoints(null);
@@ -156,28 +209,58 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
 
   const handleUndo = () => {
     setBoxMap((prev) => {
-      const prevBox = prev[safeIdx];
+      const prevBox = prev[currentBoxKey];
       if (!prevBox || prevBox.strokes.length === 0) return prev;
       return {
         ...prev,
-        [safeIdx]: { strokes: prevBox.strokes.slice(0, -1), roles: undefined },
+        [currentBoxKey]: { strokes: prevBox.strokes.slice(0, -1), roles: undefined },
       };
     });
   };
 
   const handleClearBox = () => {
-    setBoxMap((prev) => ({ ...prev, [safeIdx]: { strokes: [], roles: undefined } }));
+    setBoxMap((prev) => ({ ...prev, [currentBoxKey]: { strokes: [], roles: undefined } }));
   };
 
-  const buildPayload = () =>
-    chars.map((ch, idx) => ({
-      char: ch,
-      strokes: boxMap[idx]?.strokes ?? [],
-      roles: boxMap[idx]?.roles,
-    }));
+  const handleNextChar = () => {
+    if (safeCharIdx < currentChars.length - 1) {
+      setActiveCharIdx(safeCharIdx + 1);
+    } else if (safeLineIdx < lines.length - 1) {
+      setActiveLineIdx(safeLineIdx + 1);
+      setActiveCharIdx(0);
+    }
+  };
+
+  const handlePrevChar = () => {
+    if (safeCharIdx > 0) {
+      setActiveCharIdx(safeCharIdx - 1);
+    } else if (safeLineIdx > 0) {
+      const prevLen = lineCharLists[safeLineIdx - 1]?.length ?? 1;
+      setActiveLineIdx(safeLineIdx - 1);
+      setActiveCharIdx(Math.max(0, prevLen - 1));
+    }
+  };
+
+  const buildPayloadAndKeys = () => {
+    const items: { char: string; strokes: StrokeData[]; roles?: string[] }[] = [];
+    const keys: string[] = [];
+    lineCharLists.forEach((arr, li) => {
+      arr.forEach((ch, ci) => {
+        const k = `${li}:${ci}`;
+        const box = boxMap[k];
+        items.push({
+          char: ch,
+          strokes: box?.strokes ?? [],
+          roles: box?.roles,
+        });
+        keys.push(k);
+      });
+    });
+    return { items, keys };
+  };
 
   const handleExtractPreview = async () => {
-    if (writtenCount === 0) {
+    if (writtenTotal === 0) {
       setError('먼저 위 문장의 글자를 하나 이상 써 주세요.');
       return;
     }
@@ -185,20 +268,21 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
     setError(null);
     setStatusMsg(null);
     try {
-      const res = await api.extractSentence(projectId, buildPayload());
+      const { items, keys } = buildPayloadAndKeys();
+      const res = await api.extractSentence(projectId, items);
       setExtractResult(res);
-      // Sync auto-detected stroke roles into boxMap so user can inspect & tweak them!
       setBoxMap((prev) => {
         const next = { ...prev };
         res.syllables.forEach((syl, idx) => {
-          if (next[idx]?.strokes.length) {
-            next[idx] = { ...next[idx], roles: syl.roles };
+          const k = keys[idx];
+          if (next[k]?.strokes.length) {
+            next[k] = { ...next[k], roles: syl.roles };
           }
         });
         return next;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : '자소 자동 추출 실패');
+      setError(err instanceof Error ? err.message : '자소·필체 DNA 분석 실패');
     } finally {
       setExtracting(false);
     }
@@ -208,7 +292,7 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
     const ch = currentChar;
     const cycle = hasBatchim(ch) ? ['L', 'V', 'T'] : ['L', 'V'];
     setBoxMap((prev) => {
-      const box = prev[safeIdx];
+      const box = prev[currentBoxKey];
       if (!box) return prev;
       const roles =
         box.roles && box.roles.length === box.strokes.length
@@ -216,21 +300,24 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
           : box.strokes.map(() => 'L');
       const cur = roles[strokeIndex] ?? 'L';
       roles[strokeIndex] = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
-      return { ...prev, [safeIdx]: { ...box, roles } };
+      return { ...prev, [currentBoxKey]: { ...box, roles } };
     });
   };
 
   const handleApplyToProject = async () => {
-    if (writtenCount === 0) {
+    if (writtenTotal === 0) {
       setError('먼저 문장을 작성해 주세요.');
       return;
     }
     setApplying(true);
     setError(null);
     try {
-      const res = await api.applySentence(projectId, buildPayload(), saveOverrides);
+      const { items } = buildPayloadAndKeys();
+      const res = await api.applySentence(projectId, items, saveOverrides, applyStyleDna);
       const cov = res.coverage_summary;
-      const summary = `직접 추출 ${cov.direct_extracted}자소 + 자동 파생 합성 ${cov.auto_synthesized}자소 = 총 ${cov.covered_total}/67자소 반영 완료!`;
+      const summary = `한글 ${cov.covered_total}/67자소(문맥벌 +${cov.pro_contextual_extracted}) · 영문 ${
+        cov.latin_lower + cov.latin_upper
+      }/52 · 숫자 ${cov.digits}/10 · 필체 DNA 반영 완료!`;
       setStatusMsg(summary);
       await onApplied(summary);
     } catch (err) {
@@ -247,46 +334,47 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto flex flex-col gap-4">
-      {/* Hero Banner & Sentence Selector */}
+      {/* Top Banner + Preset & 5-Line Stepper */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full mb-1">
-              <Sparkles className="w-3.5 h-3.5" /> 추천 초간편 모드 · 1분 만에 내 손글씨 11,172자 완성
+              <Sparkles className="w-3.5 h-3.5" /> v2.0 골든 5줄 · 한글·영문·숫자·필체 DNA 통합 추출
             </div>
             <h2 className="text-base font-bold text-stone-900">
-              문장 한 줄만 쓰면 초성·중성·종성을 자동 추출해 전체 폰트를 만듭니다
+              자연스러운 문장으로 쓰면 한글 11,172자 + 영문 + 숫자 + 나만의 필체 비율까지 완성
             </h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              67개 자소를 따로 그릴 필요 없이 자연스럽게 문장을 쓰면, 필순과 8벌식 위치로 자소를
-              자동 분리하고 쌍자음·복합모음·겹받침까지 파생 합성합니다.
+              한글 문맥별 다중벌 자소, 영문 대·소문자, 숫자·기호, 반복 글자 OpenType{' '}
+              <code>calt</code> 변형, 그리고 개인 비율·기울기 <strong>Style DNA</strong>를 한 번에
+              추출합니다.
             </p>
           </div>
           <div className="text-right">
             <div className="text-xs font-bold text-stone-800">
-              작성 진행률{' '}
+              전체 작성 진행{' '}
               <span className="font-mono text-amber-700">
-                {writtenCount} / {chars.length}자
+                {writtenTotal} / {totalSlots}자
               </span>
             </div>
-            <div className="w-40 h-2 rounded-full bg-stone-200 overflow-hidden mt-1">
+            <div className="w-44 h-2 rounded-full bg-stone-200 overflow-hidden mt-1">
               <div
                 className="h-full bg-amber-500 transition-all"
-                style={{ width: `${chars.length ? (writtenCount / chars.length) * 100 : 0}%` }}
+                style={{ width: `${totalSlots ? (writtenTotal / totalSlots) * 100 : 0}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* Preset chips + custom input */}
+        {/* Mode Presets */}
         <div className="flex flex-wrap gap-2">
           {presets.map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => handleSentenceChange(p.text)}
+              onClick={() => switchPreset(p)}
               className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-                sentence === p.text
+                selectedPresetId === p.id
                   ? 'bg-stone-900 border-stone-900 text-white'
                   : 'bg-stone-50 border-stone-200 text-stone-700 hover:border-stone-400'
               }`}
@@ -296,28 +384,75 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-stone-600 shrink-0">직접 문장 입력:</span>
+        {/* 5-Line Stepper Bar */}
+        {lines.length > 1 && (
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            {lines.map((line, li) => {
+              const lChars = lineCharLists[li] ?? [];
+              const done = lChars.filter(
+                (_, ci) => (boxMap[`${li}:${ci}`]?.strokes.length ?? 0) > 0
+              ).length;
+              const isCur = li === safeLineIdx;
+              return (
+                <button
+                  key={line.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveLineIdx(li);
+                    setActiveCharIdx(0);
+                  }}
+                  className={`p-2.5 rounded-xl border text-left transition ${
+                    isCur
+                      ? 'border-stone-900 bg-amber-50/80 ring-1 ring-stone-900'
+                      : done === lChars.length && lChars.length > 0
+                      ? 'border-emerald-300 bg-emerald-50/50'
+                      : 'border-stone-200 bg-stone-50 hover:border-stone-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-bold text-stone-900">
+                    <span>{line.step}단계</span>
+                    <span className="font-mono text-[10px] text-amber-800">
+                      {done}/{lChars.length}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-stone-600 truncate mt-0.5">
+                    {line.title.replace(/^\d줄 · /, '')}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Active Line Editable Text */}
+        <div className="flex flex-wrap items-center gap-2 text-xs bg-stone-50 px-3 py-2 rounded-xl border border-stone-200">
+          <span className="font-bold text-stone-800 shrink-0">{currentLine.title}:</span>
           <input
-            value={sentence}
-            onChange={(e) => handleSentenceChange(e.target.value)}
-            placeholder="원하는 한국어 문장을 입력하세요..."
-            className="flex-1 px-3 py-2 rounded-xl border border-stone-300 focus:border-stone-900 outline-none font-medium"
+            value={currentLine.text}
+            onChange={(e) => {
+              const nextText = e.target.value;
+              setLines((prev) =>
+                prev.map((l, idx) => (idx === safeLineIdx ? { ...l, text: nextText } : l))
+              );
+              setActiveCharIdx(0);
+            }}
+            className="flex-1 bg-white px-2.5 py-1 rounded-lg border border-stone-300 outline-none focus:border-stone-900 font-medium"
           />
+          <span className="text-[11px] text-stone-500">{currentLine.tip}</span>
         </div>
 
-        {/* Manuscript Box Strip */}
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {chars.map((ch, idx) => {
-            const box = boxMap[idx];
+        {/* Manuscript Strip for Active Line */}
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {currentChars.map((ch, ci) => {
+            const box = boxMap[`${safeLineIdx}:${ci}`];
             const drawn = (box?.strokes.length ?? 0) > 0;
-            const isSelected = idx === safeIdx;
+            const isSelected = ci === safeCharIdx;
             return (
               <button
-                key={`${idx}-${ch}`}
+                key={`${safeLineIdx}-${ci}-${ch}`}
                 type="button"
-                onClick={() => setActiveIdx(idx)}
-                className={`relative w-14 h-16 rounded-xl border transition flex flex-col items-center justify-between p-1 ${
+                onClick={() => setActiveCharIdx(ci)}
+                className={`relative w-12 h-14 rounded-xl border transition flex flex-col items-center justify-between p-1 ${
                   isSelected
                     ? 'border-stone-900 bg-amber-50 ring-2 ring-amber-400'
                     : drawn
@@ -327,17 +462,17 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
               >
                 <span className="text-[10px] font-bold text-stone-500 leading-none">{ch}</span>
                 {drawn ? (
-                  <svg viewBox="0 0 1000 1000" className="w-10 h-10">
+                  <svg viewBox="0 0 1000 1000" className="w-9 h-9">
                     {box!.strokes.map((s, si) => {
                       const role = box!.roles?.[si];
                       const fill = role ? ROLE_STYLE[role]?.color ?? '#1C1917' : '#1C1917';
-                      return s.contours.map((c, ci) => (
-                        <path key={`${si}-${ci}`} d={pointsToSvgPath(c)} fill={fill} />
+                      return s.contours.map((c, cidx) => (
+                        <path key={`${si}-${cidx}`} d={pointsToSvgPath(c)} fill={fill} />
                       ));
                     })}
                   </svg>
                 ) : (
-                  <span className="text-lg text-stone-300 font-light">{ch}</span>
+                  <span className="text-base text-stone-300 font-light">{ch}</span>
                 )}
               </button>
             );
@@ -345,9 +480,9 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
         </div>
       </div>
 
-      {/* Main Writing Pad + Extraction Inspector */}
+      {/* Main Writing Pad + Style DNA & Extraction Dashboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left: Active Syllable Canvas */}
+        {/* Left: Active Char Canvas */}
         <div className="lg:col-span-6 bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -356,26 +491,28 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
               </div>
               <div>
                 <div className="text-sm font-bold text-stone-900">
-                  {safeIdx + 1} / {chars.length}번째 글자 — ‘{currentChar}’
+                  {safeCharIdx + 1} / {currentChars.length}번째 — ‘{currentChar}’
                 </div>
                 <div className="text-[11px] text-stone-500">
-                  평소 손글씨대로 초성 → 중성 → 종성 순서로 자연스럽게 써 주세요.
+                  {currentLine.script === 'hangul'
+                    ? '초성 → 중성 → 종성 순서대로 자연스럽게 써 주세요.'
+                    : '주황색 BASELINE 선에 맞춰 평소 영문·숫자 필체로 써 주세요.'}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                disabled={safeIdx <= 0}
-                onClick={() => setActiveIdx((i) => Math.max(0, i - 1))}
+                disabled={safeLineIdx === 0 && safeCharIdx === 0}
+                onClick={handlePrevChar}
                 className="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-xs disabled:opacity-40 flex items-center gap-0.5"
               >
                 <ChevronLeft className="w-4 h-4" /> 이전
               </button>
               <button
                 type="button"
-                disabled={safeIdx >= chars.length - 1}
-                onClick={() => setActiveIdx((i) => Math.min(chars.length - 1, i + 1))}
+                disabled={safeLineIdx === lines.length - 1 && safeCharIdx === currentChars.length - 1}
+                onClick={handleNextChar}
                 className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold disabled:opacity-40 flex items-center gap-0.5"
               >
                 다음 글자 <ChevronRight className="w-4 h-4" />
@@ -430,8 +567,7 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
             </div>
           </div>
 
-          {/* Drawing Surface */}
-          <div className="relative w-full max-w-[400px] mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-stone-300 shadow-inner paper-grid">
+          <div className="relative w-full max-w-[390px] mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-stone-300 shadow-inner paper-grid">
             <svg
               ref={svgRef}
               viewBox="0 0 1000 1000"
@@ -443,13 +579,18 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
             >
               <line x1="500" y1="0" x2="500" y2="1000" stroke="#D6D3D1" strokeWidth="2" strokeDasharray="10 10" />
               <line x1="0" y1="500" x2="1000" y2="500" stroke="#D6D3D1" strokeWidth="2" strokeDasharray="10 10" />
+              <line x1="0" y1="160" x2="1000" y2="160" stroke="#93C5FD" strokeWidth="2" strokeDasharray="6 6" />
+              {currentLine.script === 'latin_lower' && (
+                <line x1="0" y1="410" x2="1000" y2="410" stroke="#A78BFA" strokeWidth="2" strokeDasharray="6 6" />
+              )}
+              <line x1="0" y1="850" x2="1000" y2="850" stroke="#FB923C" strokeWidth="2.5" strokeDasharray="8 6" />
               <rect x="95" y="100" width="790" height="780" fill="none" stroke="#E7E5E4" strokeWidth="2" rx="16" />
               <text
                 x="500"
                 y="540"
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize="640"
+                fontSize="620"
                 fill="#1C1917"
                 fillOpacity="0.08"
                 style={{ pointerEvents: 'none', userSelect: 'none' }}
@@ -467,12 +608,11 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
             </svg>
           </div>
 
-          {/* Per-stroke clickable L/V/T role correction chips */}
-          {currentBox.strokes.length > 0 && currentBox.roles && (
+          {currentBox.strokes.length > 0 && currentBox.roles && currentLine.script === 'hangul' && (
             <div className="bg-stone-50 rounded-xl border border-stone-200 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-bold text-stone-700">
-                  획별 자소 자동 분리 결과 (클릭하여 초/중/종성 변경 가능)
+                  획별 자소 자동 분리 (클릭해 초/중/종성 수정)
                 </span>
                 <span className="flex items-center gap-2 text-[10px]">
                   <span className="text-blue-700 font-bold">● 초성</span>
@@ -499,32 +639,23 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
           )}
         </div>
 
-        {/* Right: Extraction Preview & 1-Click Apply */}
+        {/* Right: Extraction Coverage + Style DNA Card + 1-Click Apply */}
         <div className="lg:col-span-6 bg-white rounded-2xl border border-stone-200 shadow-sm p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wand2 className="w-5 h-5 text-amber-600" />
-              <h3 className="text-sm font-bold text-stone-900">자소 자동 추출 & 11,172자 반영</h3>
+              <h3 className="text-sm font-bold text-stone-900">필체 DNA 분석 & 11,172자 반영</h3>
             </div>
             <button
               type="button"
               onClick={handleExtractPreview}
-              disabled={extracting || writtenCount === 0}
-              className="px-3.5 py-2 rounded-xl border border-stone-900 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1.5"
+              disabled={extracting || writtenTotal === 0}
+              className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${extracting ? 'animate-spin' : ''}`} />
-              자소 자동 분리 분석
+              자소 · 필체 DNA 분석
             </button>
           </div>
-
-          <p className="text-xs text-stone-600 leading-relaxed">
-            문장을 다 쓴 뒤 <strong>[자소 자동 분리 분석]</strong>을 누르면 각 글자의 획을{' '}
-            <span className="text-blue-700 font-bold">초성</span>·
-            <span className="text-orange-700 font-bold">중성</span>·
-            <span className="text-emerald-700 font-bold">종성</span>으로 자동 추출하고, 추출된 기본
-            자음·모음으로 쌍자음(<code>ㄲ ㄸ ㅃ ㅆ ㅉ</code>)·복합모음(<code>ㅐ ㅔ ㅘ ㅝ ㅢ</code>
-            )·겹받침(<code>ㄺ ㄻ ㅄ</code>)까지 자동 합성합니다.
-          </p>
 
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
@@ -538,90 +669,162 @@ export const SentenceExtractorPanel: React.FC<SentenceExtractorPanelProps> = ({
             </div>
           )}
 
-          {extractResult && (
+          {extractResult ? (
             <div className="flex flex-col gap-3">
-              {/* Coverage Stat Cards */}
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-                  <div className="text-[11px] text-blue-700 font-semibold">문장 직접 추출</div>
-                  <div className="text-xl font-black text-blue-900 font-mono">
-                    {extractResult.coverage_summary.direct_extracted}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-semibold">자동 파생 합성</div>
-                  <div className="text-xl font-black text-amber-900 font-mono">
-                    +{extractResult.coverage_summary.auto_synthesized}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <div className="text-[11px] text-emerald-800 font-semibold">67자소 완성도</div>
-                  <div className="text-xl font-black text-emerald-900 font-mono">
+              {/* Multilingual Script Coverage Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200">
+                  <div className="text-[10px] text-blue-700 font-semibold">한글 67자소</div>
+                  <div className="text-lg font-black text-blue-900 font-mono">
                     {extractResult.coverage_summary.covered_total}/67
                   </div>
+                  <div className="text-[10px] text-blue-600">
+                    문맥벌 +{extractResult.coverage_summary.pro_contextual_extracted}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
+                  <div className="text-[10px] text-indigo-700 font-semibold">영문 대·소</div>
+                  <div className="text-lg font-black text-indigo-900 font-mono">
+                    {extractResult.coverage_summary.latin_lower +
+                      extractResult.coverage_summary.latin_upper}
+                    /52
+                  </div>
+                  <div className="text-[10px] text-indigo-600">
+                    a-z {extractResult.coverage_summary.latin_lower} · A-Z{' '}
+                    {extractResult.coverage_summary.latin_upper}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                  <div className="text-[10px] text-amber-800 font-semibold">숫자 · 기호</div>
+                  <div className="text-lg font-black text-amber-900 font-mono">
+                    {extractResult.coverage_summary.digits + extractResult.coverage_summary.punct}/22
+                  </div>
+                  <div className="text-[10px] text-amber-700">
+                    숫자 {extractResult.coverage_summary.digits}/10
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="text-[10px] text-emerald-700 font-semibold">calt 변형 캡처</div>
+                  <div className="text-lg font-black text-emerald-900 font-mono">
+                    {extractResult.coverage_summary.alternates_captured}
+                  </div>
+                  <div className="text-[10px] text-emerald-600">반복 자연변화</div>
                 </div>
               </div>
 
-              {/* Extracted Jamo Visual Thumbnails */}
-              <div>
-                <div className="text-[11px] font-bold text-stone-700 mb-1.5">
-                  추출 및 자동 합성된 자소 미리보기 (최대 36개 표시)
-                </div>
-                <div className="grid grid-cols-6 sm:grid-cols-9 gap-1.5 max-h-[230px] overflow-y-auto p-1">
-                  {[
-                    ...Object.values(extractResult.direct_records).map((r) => ({ ...r, kind: 'direct' })),
-                    ...Object.values(extractResult.synthesized_records).map((r) => ({ ...r, kind: 'synth' })),
-                  ]
-                    .filter((r) => r.key.startsWith('jamo:'))
-                    .slice(0, 45)
-                    .map((rec) => (
-                      <div
-                        key={rec.key}
-                        title={`${rec.label} (${rec.kind === 'direct' ? '직접 추출' : '파생 합성'})`}
-                        className={`p-1 rounded-lg border flex flex-col items-center ${
-                          rec.kind === 'direct'
-                            ? 'bg-blue-50/40 border-blue-200'
-                            : 'bg-amber-50/40 border-amber-200'
-                        }`}
-                      >
-                        <span className="text-[10px] font-bold text-stone-600">{rec.label}</span>
-                        <svg viewBox="0 0 1000 1000" className="w-8 h-8">
-                          {rec.strokes.map((s, si) =>
-                            s.contours.map((c, ci) => (
-                              <path key={`${si}-${ci}`} d={pointsToSvgPath(c)} fill="#1C1917" />
-                            ))
-                          )}
-                        </svg>
+              {/* Personal Style DNA Report */}
+              {extractResult.style_dna.calibrated && (
+                <div className="rounded-xl bg-stone-900 text-amber-50 p-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold flex items-center gap-1.5 text-amber-400">
+                      <Activity className="w-4 h-4" /> 측정된 내 필체 DNA (Personal Style DNA)
+                    </span>
+                    <span className="text-[10px] text-stone-400">
+                      {extractResult.style_dna.sample_count}자 분석
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="bg-stone-800 rounded-lg p-2">
+                      <div className="text-stone-400 text-[10px]">글자 종횡비</div>
+                      <div className="font-mono font-bold">
+                        {extractResult.style_dna.aspect_ratio.toFixed(2)}{' '}
+                        <span className="text-[10px] text-amber-300">
+                          {extractResult.style_dna.aspect_ratio < 0.94
+                            ? '장체형'
+                            : extractResult.style_dna.aspect_ratio > 1.06
+                            ? '넓적형'
+                            : '정방형'}
+                        </span>
                       </div>
-                    ))}
+                    </div>
+                    <div className="bg-stone-800 rounded-lg p-2">
+                      <div className="text-stone-400 text-[10px]">크기/여백감</div>
+                      <div className="font-mono font-bold">
+                        {Math.round(extractResult.style_dna.fill_scale * 100)}%
+                      </div>
+                    </div>
+                    <div className="bg-stone-800 rounded-lg p-2">
+                      <div className="text-stone-400 text-[10px]">가로획 기울기</div>
+                      <div className="font-mono font-bold">
+                        {extractResult.style_dna.baseline_slope_deg > 0 ? '+' : ''}
+                        {extractResult.style_dna.baseline_slope_deg.toFixed(1)}°
+                      </div>
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              {/* Thumbnail Grid */}
+              <div className="grid grid-cols-7 sm:grid-cols-9 gap-1.5 max-h-[190px] overflow-y-auto p-1">
+                {[
+                  ...Object.values(extractResult.direct_records).map((r) => ({ ...r, kind: 'direct' })),
+                  ...Object.values(extractResult.synthesized_records).map((r) => ({ ...r, kind: 'synth' })),
+                ]
+                  .slice(0, 45)
+                  .map((rec) => (
+                    <div
+                      key={rec.key}
+                      title={`${rec.label} (${rec.kind === 'direct' ? '직접 추출' : '파생 합성'})`}
+                      className={`p-1 rounded-lg border flex flex-col items-center ${
+                        rec.kind === 'direct'
+                          ? 'bg-blue-50/40 border-blue-200'
+                          : 'bg-amber-50/40 border-amber-200'
+                      }`}
+                    >
+                      <span className="text-[10px] font-bold text-stone-600">{rec.label}</span>
+                      <svg viewBox="0 0 1000 1000" className="w-7 h-7">
+                        {rec.strokes.map((s, si) =>
+                          s.contours.map((c, ci) => (
+                            <path key={`${si}-${ci}`} d={pointsToSvgPath(c)} fill="#1C1917" />
+                          ))
+                        )}
+                      </svg>
+                    </div>
+                  ))}
               </div>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-stone-50 border border-stone-200 p-4 text-xs text-stone-600 leading-relaxed">
+              <strong>팁:</strong> 1단계(한글 핵심 20자)만 써도 바로 11,172자 한글을 만들 수 있고,
+              2~5단계까지 모두 쓰면 <strong>문맥별 다중벌 한글 + 영문 대·소문자 + 숫자·기호 +
+              OpenType calt 반복 변형 + 개인 필체 DNA</strong>까지 완벽하게 반영됩니다.
             </div>
           )}
 
-          <label className="flex items-center gap-2 text-xs text-stone-700 pt-1">
-            <input
-              type="checkbox"
-              checked={saveOverrides}
-              onChange={(e) => setSaveOverrides(e.target.checked)}
-              className="accent-stone-900"
-            />
-            <span>문장에 직접 쓴 {writtenCount}개 글자 자체도 개별 덮어쓰기(Override)로 함께 보존</span>
-          </label>
+          <div className="flex flex-col gap-1.5 text-xs text-stone-700">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={applyStyleDna}
+                onChange={(e) => setApplyStyleDna(e.target.checked)}
+                className="accent-stone-900"
+              />
+              <span>측정된 <strong>개인 필체 DNA</strong>(종횡비·크기감·광학 기준선)를 폰트에 자동 적용</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={saveOverrides}
+                onChange={(e) => setSaveOverrides(e.target.checked)}
+                className="accent-stone-900"
+              />
+              <span>문장에 직접 쓴 한글 글자도 개별 덮어쓰기(Override)로 보존</span>
+            </label>
+          </div>
 
           <button
             type="button"
             onClick={handleApplyToProject}
-            disabled={applying || writtenCount === 0}
+            disabled={applying || writtenTotal === 0}
             className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-sm disabled:opacity-40 flex items-center justify-center gap-2"
           >
             {applying ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin" /> 자소 추출 및 프로젝트 반영 중...
+                <RefreshCw className="w-4 h-4 animate-spin" /> 필체 DNA & 11,172자 반영 중...
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4" /> 이 문장 필체로 11,172자 폰트에 바로 적용하기
+                <Sparkles className="w-4 h-4" /> 이 필체로 한글·영문·숫자 폰트 바로 적용하기
               </>
             )}
           </button>
