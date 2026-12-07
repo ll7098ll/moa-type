@@ -467,8 +467,138 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--ink-3);
 }
 
+/* Paper Template Scanner Wizard */
+.scan-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.scan-step-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.scan-step-btn:hover:not(:disabled) {
+  border-color: rgba(17, 19, 24, 0.35);
+}
+.scan-step-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFFFF;
+}
+.scan-step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.scan-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  border: 1px solid var(--hairline);
+}
+.scan-step-btn.active .scan-step-num {
+  background: var(--anchor);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+.tpl-card {
+  border-radius: 16px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tpl-card:hover {
+  border-color: rgba(17, 19, 24, 0.35);
+}
+.tpl-card.selected {
+  border-color: var(--ink);
+  background: #FAFBFD;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.upload-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 20px;
+  border-radius: 16px;
+  border: 2px dashed var(--hairline);
+  background: var(--paper);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+.upload-drop:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+.upload-drop.primary {
+  border-color: rgba(255, 92, 40, 0.45);
+  background: var(--anchor-soft);
+}
+.upload-drop.primary:hover {
+  border-color: var(--anchor);
+}
+.scan-cell-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.scan-cell-card {
+  padding: 7px;
+  border-radius: 12px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.scan-cell-card:hover:not(:disabled) {
+  border-color: rgba(17, 19, 24, 0.4);
+}
+.scan-cell-card.checked {
+  border-color: var(--anchor);
+  background: var(--anchor-soft);
+  box-shadow: 0 0 0 1px var(--anchor);
+}
+.scan-cell-card:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  background: var(--paper);
+}
+
 @media (max-width: 960px) {
-  .hero-grid, .grid-2, .grid-3, .grid-4, .grid-12 {
+  .hero-grid, .grid-2, .grid-3, .grid-4, .grid-12, .scan-stepper {
     grid-template-columns: minmax(0, 1fr);
   }
   .col-span-4, .col-span-5, .col-span-6, .col-span-7, .col-span-8 {

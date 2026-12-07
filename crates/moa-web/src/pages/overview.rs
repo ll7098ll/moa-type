@@ -84,7 +84,7 @@ pub fn StudioOverviewPage(state: StudioState) -> impl IntoView {
                     (StudioTab::Sentence, "STEP 01 · 문장 작성실", "골든 5줄 문장 쓰기", "한글 2줄 + 영문·숫자 문장에서 67자소와 내 필체 비율을 자동 추출합니다."),
                     (StudioTab::Glyphs, "STEP 02 · 자소 공방", "Quick 67 · Pro 344 · 덮어쓰기", "필압 캔버스에서 개별 자소나 원하는 한글 음절을 정밀하게 다듬습니다."),
                     (StudioTab::Playground, "STEP 03 · 라이브 시편실", "실시간 폰트 시편 & 스타일 튜너", "굵기·기울기·자간·흔들림을 실시간으로 조절하며 책·포스터 목업을 확인합니다."),
-                    (StudioTab::Scan, "ANALOG · 종이 스캔실", "종이 손글씨 사진 스캔", "종이에 펜으로 쓴 글씨 사진을 올려 기울기를 보정하고 글자를 추출합니다."),
+                    (StudioTab::Scan, "ANALOG · 종이 서식 스캔실", "A4 PDF 서식 다운로드 & 스캔", "A4 PDF 서식을 내려받아 종이나 태블릿에 직접 쓰고 올리면 자동으로 글자를 추출합니다."),
                     (StudioTab::Export, "STEP 04 · 폰트 만들기", "설치 가능한 .ttf 파일 다운로드", "상용 2,350자 또는 현대 한글 11,172자 전체 폰트를 만들어 바로 내려받습니다."),
                 ].into_iter().map(|(tab, tag, title, desc)| {
                     view! {

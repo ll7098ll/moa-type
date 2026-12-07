@@ -1,6 +1,7 @@
 use crate::freehand::stroke_to_contour;
 use crate::hangul::SlotBox;
 use crate::models::{Contour, GlyphRecord, StyleDNA, StyleSettings};
+use crate::scanner::contour_signed_area_ydown;
 
 #[derive(Debug, Clone, Copy)]
 pub struct BBox {
@@ -55,18 +56,27 @@ pub fn contours_bbox(contours: &[Contour]) -> Option<BBox> {
 }
 
 /// Extract closed contours in 0..1000 canvas space from a `GlyphRecord`.
+/// Freehand strokes are normalized to CW in Y-down (solid fill); scanned contours preserve
+/// CW outer + CCW inner hole winding so characters like `ㅇ`, `ㅁ`, `O`, `0` stay hollow.
 pub fn glyph_record_to_contours(record: &GlyphRecord, weight_delta: f64) -> Vec<Contour> {
     let mut out = Vec::new();
     for s in &record.strokes {
         if !s.points.is_empty() {
-            let c = stroke_to_contour(s, weight_delta);
+            let mut c = stroke_to_contour(s, weight_delta);
             if c.len() >= 3 {
+                if contour_signed_area_ydown(&c) < 0.0 {
+                    c.reverse();
+                }
                 out.push(c);
             }
         } else if !s.contours.is_empty() {
             for c in &s.contours {
                 if c.len() >= 3 {
-                    out.push(c.clone());
+                    let mut cloned = c.clone();
+                    if contour_signed_area_ydown(&cloned) < 0.0 {
+                        cloned.reverse();
+                    }
+                    out.push(cloned);
                 }
             }
         }
@@ -223,8 +233,8 @@ pub fn signed_area_yup(pts: &[[i16; 2]]) -> f64 {
     sum * 0.5
 }
 
-/// Convert canvas contours (0..1000 Y-down) into TrueType integer contours (Y-up, ascender=850)
-/// and enforce **clockwise (CW)** winding so TrueType Non-Zero Winding fills overlapping strokes cleanly!
+/// Convert canvas contours (0..1000 Y-down: CW=solid, CCW=hole) into TrueType integer contours
+/// (Y-up, ascender=850: CW=solid, CCW=hole) by flipping Y and reversing vertex order.
 pub fn canvas_to_truetype_contours(
     contours: &[Contour],
     ascender: i16,
@@ -250,10 +260,8 @@ pub fn canvas_to_truetype_contours(
         if area.abs() < 4.0 {
             continue;
         }
-        // TrueType solid outer contours MUST be clockwise (negative signed area in Y-up).
-        if area > 0.0 {
-            pts.reverse();
-        }
+        // Y-flip inverted orientation: reversing preserves CW outer solids & CCW inner holes in TrueType Y-up.
+        pts.reverse();
         result.push(pts);
     }
     result

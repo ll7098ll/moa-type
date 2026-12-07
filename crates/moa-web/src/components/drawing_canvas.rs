@@ -2,7 +2,7 @@ use leptos::html;
 use leptos::prelude::*;
 use moa_engine::{stroke_to_contour, Contour, StrokeData};
 use wasm_bindgen::JsCast;
-use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, PointerEvent};
+use web_sys::{CanvasRenderingContext2d, CanvasWindingRule, HtmlCanvasElement, PointerEvent};
 
 const CANVAS_SIZE: f64 = 500.0;
 const SCALE_TO_EM: f64 = 2.0; // 500px CSS/internal -> 1000 Em-Square units
@@ -93,10 +93,23 @@ pub fn DrawingCanvas(
             ctx.fill();
         };
 
-        // Render scanned contours if any
+        // Render scanned contours if any (single compound path with even-odd rule so holes stay hollow)
         if let Some(sc_sig) = scan_contours {
-            for c in &sc_sig.get_untracked() {
-                fill_contour(c, "#111318");
+            let sc_list = sc_sig.get_untracked();
+            if !sc_list.is_empty() {
+                ctx.set_fill_style_str("#111318");
+                ctx.begin_path();
+                for c in &sc_list {
+                    if c.len() < 3 {
+                        continue;
+                    }
+                    ctx.move_to(c[0][0] / SCALE_TO_EM, c[0][1] / SCALE_TO_EM);
+                    for &[x, y] in c.iter().skip(1) {
+                        ctx.line_to(x / SCALE_TO_EM, y / SCALE_TO_EM);
+                    }
+                    ctx.close_path();
+                }
+                ctx.fill_with_canvas_winding_rule(CanvasWindingRule::Evenodd);
             }
         }
 

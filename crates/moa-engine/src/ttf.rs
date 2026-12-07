@@ -241,9 +241,8 @@ fn compile_chars_to_ttf(
                             if area.abs() < 4.0 {
                                 return None;
                             }
-                            if area > 0.0 {
-                                pts.reverse();
-                            }
+                            // Y-flip inverted orientation: reverse to keep outer CW & inner hole CCW in TrueType Y-up
+                            pts.reverse();
                             Some(pts)
                         })
                         .collect();
