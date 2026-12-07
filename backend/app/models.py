@@ -143,3 +143,20 @@ class ManualCornersRequest(BaseModel):
     threshold_bias: int = Field(default=10, ge=-40, le=50)
     template_type: Literal["quick_jamo", "pro_jamo", "ascii", "ai_50"] = "quick_jamo"
     page_index: int = Field(default=0, ge=0, le=20)
+
+
+class SentenceSyllableInput(BaseModel):
+    """A single syllable written inside the Sentence Extractor grid."""
+
+    char: str = Field(min_length=1, max_length=1)
+    strokes: list[StrokeData] = Field(default_factory=list)
+    roles: Optional[list[str]] = None  # Optional user-corrected roles ('L' | 'V' | 'T') per stroke
+
+
+class SentenceExtractRequest(BaseModel):
+    items: list[SentenceSyllableInput] = Field(min_length=1)
+    save_syllable_overrides: bool = Field(
+        default=False,
+        description="Also save each written Hangul syllable directly as a syllable override",
+    )
+

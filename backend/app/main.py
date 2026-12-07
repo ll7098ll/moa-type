@@ -32,6 +32,7 @@ from app.hangul.charset import (
     get_quick_jamo_catalog,
 )
 from app.hangul.demo_seed import generate_demo_glyphs
+from app.hangul.extractor import SENTENCE_PRESETS, extract_sentence_jamo
 from app.models import (
     BuildArtifactInfo,
     BuildRequest,
@@ -41,6 +42,7 @@ from app.models import (
     ProjectCreateRequest,
     ProjectMeta,
     ProjectUpdateRequest,
+    SentenceExtractRequest,
 )
 from app.scanner.processor import scan_template_image
 from app.scanner.template_pdf import TemplateType, generate_template_pdf_bytes
@@ -105,6 +107,59 @@ def get_catalog() -> dict:
         "ascii": get_ascii_catalog(),
         "representative_30": REPRESENTATIVE_30,
         "ai_reference_50": AI_REFERENCE_50,
+        "sentence_presets": SENTENCE_PRESETS,
+    }
+
+
+@app.post("/api/projects/{project_id}/extract-sentence")
+def extract_sentence_preview(project_id: str, req: SentenceExtractRequest) -> dict:
+    """Analyze a handwritten sentence, split strokes into L/V/T roles, and preview 67-Jamo coverage."""
+    try:
+        store.get_project(project_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return extract_sentence_jamo([item.model_dump() for item in req.items])
+
+
+@app.post("/api/projects/{project_id}/apply-sentence")
+def apply_sentence_to_project(project_id: str, req: SentenceExtractRequest) -> dict:
+    """Extract Jamo from a handwritten sentence, synthesize all 67 Jamo, and save into project."""
+    try:
+        store.get_project(project_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    result = extract_sentence_jamo([item.model_dump() for item in req.items])
+    saved_keys: list[str] = []
+
+    for rec_dict in result["synthesized_records"].values():
+        rec = GlyphRecord.model_validate(rec_dict)
+        store.save_glyph(project_id, rec)
+        saved_keys.append(rec.key)
+
+    # Save directly extracted records after synthesized so direct always wins
+    for rec_dict in result["direct_records"].values():
+        rec = GlyphRecord.model_validate(rec_dict)
+        store.save_glyph(project_id, rec)
+        saved_keys.append(rec.key)
+
+    if req.save_syllable_overrides:
+        for item in req.items:
+            if item.strokes and 0xAC00 <= ord(item.char) <= 0xD7A3:
+                ov = GlyphRecord(
+                    key=f"char:{item.char}",
+                    label=item.char,
+                    category="hangul_override",
+                    strokes=item.strokes,
+                    source="canvas",
+                )
+                store.save_glyph(project_id, ov)
+                saved_keys.append(ov.key)
+
+    return {
+        "saved_count": len(set(saved_keys)),
+        "coverage_summary": result["coverage_summary"],
+        "missing_base_keys": result["missing_base_keys"],
     }
 
 

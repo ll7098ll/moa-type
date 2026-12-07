@@ -5,6 +5,8 @@ import type {
   HealthInfo,
   ProjectMeta,
   ScanResponse,
+  SentenceExtractResponse,
+  SentenceSyllablePayload,
   StyleSettings,
 } from './types';
 
@@ -187,5 +189,38 @@ export const api = {
       method: 'POST',
       body: form,
     });
+  },
+
+  extractSentence(
+    projectId: string,
+    items: SentenceSyllablePayload[]
+  ): Promise<SentenceExtractResponse> {
+    return jsonFetch<SentenceExtractResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/extract-sentence`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      }
+    );
+  },
+
+  applySentence(
+    projectId: string,
+    items: SentenceSyllablePayload[],
+    saveSyllableOverrides = true
+  ): Promise<{
+    saved_count: number;
+    coverage_summary: SentenceExtractResponse['coverage_summary'];
+    missing_base_keys: string[];
+  }> {
+    return jsonFetch(
+      `/api/projects/${encodeURIComponent(projectId)}/apply-sentence`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items, save_syllable_overrides: saveSyllableOverrides }),
+      }
+    );
   },
 };

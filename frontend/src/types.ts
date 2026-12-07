@@ -59,12 +59,41 @@ export interface CatalogItem {
   hint: string;
 }
 
+export interface SentencePreset {
+  id: string;
+  title: string;
+  text: string;
+  description: string;
+}
+
 export interface CatalogResponse {
   quick_jamo: CatalogItem[];
   pro_jamo: CatalogItem[];
   ascii: CatalogItem[];
   representative_30: string[];
   ai_reference_50: string[];
+  sentence_presets?: SentencePreset[];
+}
+
+export interface SentenceSyllablePayload {
+  char: string;
+  strokes: StrokeData[];
+  roles?: string[];
+}
+
+export interface SentenceExtractResponse {
+  syllables: { char: string; roles: string[]; status: string }[];
+  direct_records: Record<string, GlyphRecord>;
+  synthesized_records: Record<string, GlyphRecord>;
+  missing_base_keys: string[];
+  coverage_summary: {
+    total_base_jamo: number;
+    direct_extracted: number;
+    auto_synthesized: number;
+    covered_total: number;
+    missing_count: number;
+    ready_for_11172: boolean;
+  };
 }
 
 export interface HealthInfo {

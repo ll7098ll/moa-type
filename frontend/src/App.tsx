@@ -16,6 +16,7 @@ import { ExportPanel } from './components/ExportPanel';
 import { LivePreviewPanel } from './components/LivePreviewPanel';
 import { PaperScannerPanel } from './components/PaperScannerPanel';
 import { QrCompanionModal } from './components/QrCompanionModal';
+import { SentenceExtractorPanel } from './components/SentenceExtractorPanel';
 import type {
   CatalogItem,
   CatalogResponse,
@@ -25,7 +26,7 @@ import type {
   StyleSettings,
 } from './types';
 
-type MainTab = 'draw' | 'scan' | 'export' | 'ai';
+type MainTab = 'sentence' | 'draw' | 'scan' | 'export' | 'ai';
 type NavMode = 'quick' | 'pro' | 'ascii' | 'override';
 
 export function App() {
@@ -43,7 +44,7 @@ export function App() {
     jamo_scale: 1.0,
   });
 
-  const [mainTab, setMainTab] = useState<MainTab>('draw');
+  const [mainTab, setMainTab] = useState<MainTab>('sentence');
   const [navMode, setNavMode] = useState<NavMode>('quick');
   const [proFilter, setProFilter] = useState<'all' | 'jamo_L' | 'jamo_V' | 'jamo_T'>('jamo_L');
   const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
@@ -277,7 +278,8 @@ export function App() {
           {/* Main Navigation Tabs */}
           <nav className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl">
             {[
-              { id: 'draw' as const, label: '필기 스튜디오', icon: PenTool },
+              { id: 'sentence' as const, label: '문장 한 줄로 만들기', icon: Wand2 },
+              { id: 'draw' as const, label: '자소·개별 편집', icon: PenTool },
               { id: 'scan' as const, label: '종이 스캔', icon: Camera },
               { id: 'export' as const, label: '빌드 & 내보내기', icon: Hammer },
               { id: 'ai' as const, label: 'AI 브릿지', icon: Sparkles },
@@ -328,6 +330,20 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1520px] w-full mx-auto p-4">
+        {mainTab === 'sentence' && activeProject && (
+          <SentenceExtractorPanel
+            projectId={activeProject.id}
+            presets={catalog?.sentence_presets ?? []}
+            onApplied={async (summary) => {
+              const g = await api.listGlyphs(activeProject.id);
+              setGlyphs(g);
+              setRevision((r) => r + 1);
+              flash(summary);
+              setMainTab('draw');
+            }}
+          />
+        )}
+
         {mainTab === 'draw' && activeProject && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left Sidebar: Glyph Navigator */}
