@@ -1,150 +1,88 @@
-# API 레퍼런스 (REST API Reference)
+# `moa-engine` Rust API 레퍼런스
 
-MOA Type (모아) 백엔드는 `http://localhost:8000`에서 FastAPI REST API를 제공합니다. 로컬 실행 중 `http://localhost:8000/docs`에서 인터랙티브 OpenAPI(Swagger) 문서도 바로 확인할 수 있습니다.
-
-- **Base URL**: `/api`
-- **Content-Type**: JSON 요청은 `application/json`, 파일 업로드는 `multipart/form-data`
-- **공통 오류 형식**: `{ "detail": "오류 메시지" }` (`400`, `404`, `422`)
+`crates/moa-engine`은 네이티브(CLI/테스트)와 WebAssembly(`wasm32-unknown-unknown`) 양쪽에서 동일하게 사용할 수 있는 순수 Rust 라이브러리 크레이트입니다.
 
 ---
 
-## 1. 상태 확인 및 카탈로그
+## 1. 한글 유니코드 & 8벌식 카탈로그 (`hangul.rs`)
 
-### `GET /api/health`
-서버 상태, LAN IP, 태블릿 QR 연동 URL 및 Data URL 이미지를 반환합니다.
-
-- **Query Parameters**
-  - `port` (`int`, default `8000`, `1..65535`): QR URL에 포함할 포트
-  - `path` (`string`, default `""`): 태블릿이 바로 열 스튜디오 경로 (예: `/studio/<id>/sentence`)
-- **Response (`200 OK`)**
-  ```json
-  {
-    "status": "ok",
-    "version": "1.0.0",
-    "lan_ip": "192.168.0.12",
-    "lan_url": "http://192.168.0.12:8000/studio/abc/sentence",
-    "qr_data_url": "data:image/png;base64,...",
-    "default_build_mode": "flatten"
-  }
-  ```
-
-### `GET /api/catalog`
-자소 카탈로그와 문장 프리셋 전체를 반환합니다.
-
-- **Response (`200 OK`)**: `quick_jamo` (67), `pro_jamo` (344), `ascii` (108), `representative_30` (30), `ai_reference_50` (50), `sentence_presets` (Golden 5-Line 포함 3종)
-
----
-
-## 2. 프로젝트 관리 및 `.hfont.zip` 백업
-
-| Method | Endpoint | 설명 |
+| 함수 | 시그니처 | 설명 |
 | --- | --- | --- |
-| `GET` | `/api/projects` | 전체 서체 프로젝트 목록 반환 (`glyph_count` 포함) |
-| `POST` | `/api/projects` | 새 서체 프로젝트 생성 (`seed_demo: true` 시 기본 데모 자소 자동 시딩) |
-| `GET` | `/api/projects/{project_id}` | 단일 프로젝트 메타데이터(`ProjectMeta`) 조회 |
-| `PATCH` | `/api/projects/{project_id}` | 프로젝트 메타·스타일(`StyleSettings`)·`StyleDNA` 부분 수정 |
-| `DELETE` | `/api/projects/{project_id}` | 프로젝트 영구 삭제 |
-| `GET` | `/api/projects/{project_id}/export-zip` | 프로젝트 전체를 `.hfont.zip` 스트림으로 다운로드 |
-| `POST` | `/api/projects/import-zip` | `.hfont.zip` 업로드로 새 프로젝트 복원 (`file`, optional `new_name`) |
+| `decompose_syllable` | `fn(ch: char) -> Option<(usize, usize, usize)>` | `U+AC00..=U+D7A3`을 `(L, V, T)` 인덱스로 분해 |
+| `compose_syllable` | `fn(l: usize, v: usize, t: usize) -> Option<char>` | `(L, V, T)`를 현대 한글 음절로 조합 |
+| `ksx1001_syllables` | `fn() -> Vec<char>` | KS X 1001 상용 완성형 2,350자 반환 |
+| `ksx2780_syllables` | `fn() -> Vec<char>` | 확장 실용 완성형 2,780자 반환 |
+| `all_11172_syllables` | `fn() -> Vec<char>` | 현대 한글 전체 11,172자 반환 |
+| `get_charset_characters` | `fn(preset: CharsetPreset) -> Vec<char>` | 빌드 프리셋별 전체 대상 문자 목록 반환 |
+| `quick_jamo_catalog` | `fn() -> Vec<CatalogItem>` | 기본 67자소(초성19 + 중성21 + 종성27) 카탈로그 |
+| `pro_jamo_catalog` | `fn() -> Vec<CatalogItem>` | 문맥별 8벌식 344자소 카탈로그 |
+| `ascii_catalog` | `fn() -> Vec<CatalogItem>` | 출력 가능 ASCII 94자 + 한국어 문장부호 14자 |
+| `golden_5line_presets` | `fn() -> Vec<SentencePreset>` | 골든 5줄 풀세트 & 20자 1분 완성 프리셋 |
 
-#### `POST /api/projects` 요청 예시
-```json
-{
-  "name": "내 손글씨 스타터",
-  "family_name_en": "MoaHandFont",
-  "family_name_ko": "내손글씨체",
-  "author": "MOA Type User",
-  "seed_demo": true
-}
+---
+
+## 2. 필기 리본 & 문장 추출 (`freehand.rs`, `extractor.rs`)
+
+### `stroke_to_contour`
+```rust
+pub fn stroke_to_contour(stroke: &StrokeData, weight_delta: f64) -> Contour
 ```
+`[x, y, pressure]` 포인터 배열을 스트림라인 보정, 시작/끝 둥근 캡, 가변 필압 폭, Ramer-Douglas-Peucker 단순화를 거쳐 0..1000 Em-Square 폐곡선 폴리곤(`Vec<[f64; 2]>`)으로 변환합니다.
+
+### `extract_sentence_jamo`
+```rust
+pub fn extract_sentence_jamo(items: &[SentenceItemInput]) -> SentenceExtractResult
+```
+작성된 문장 음절들의 획을 8벌식 슬롯 중심 거리 기준으로 초성(`L`)·중성(`V`)·종성(`T`)으로 분리하고, 쌍자음·겹받침·복합모음을 자동 파생 합성하며, `StyleDNA`(종횡비·여백 밀도·기울기·평균 획 크기)를 계측합니다.
 
 ---
 
-## 3. 글리프 CRUD 및 데모 시드
+## 3. TrueType 바이너리 컴파일 & 검증 (`ttf.rs`, `validator.rs`)
 
-| Method | Endpoint | 설명 |
-| --- | --- | --- |
-| `GET` | `/api/projects/{project_id}/glyphs` | 프로젝트의 모든 글리프 맵(`Record<string, GlyphRecord>`) 반환 |
-| `PUT` | `/api/projects/{project_id}/glyphs` | 단일 글리프 저장/갱신 (`key`, `label`, `category`, `strokes`, `svg_paths`, `source`) |
-| `POST` | `/api/projects/{project_id}/glyphs/batch` | 글리프 배열 일괄 저장 (`{ "saved": N }`) |
-| `DELETE` | `/api/projects/{project_id}/glyphs/{glyph_key}` | 특정 글리프 삭제 (경로 파라미터 허용) |
-| `POST` | `/api/projects/{project_id}/seed-demo?overwrite=false` | 비어 있는 기본 자소를 데모 획으로 채우기 |
+### `compile_preview_ttf`
+```rust
+pub fn compile_preview_ttf(
+    meta: &ProjectMeta,
+    records: &BTreeMap<String, GlyphRecord>,
+    text: &str,
+    style: &StyleSettings,
+) -> Vec<u8>
+```
+`text`에 등장하는 고유 문자만 추출해 `<20ms` 안에 Subset TrueType(`.ttf`) 바이너리를 생성합니다. 브라우저 `FontFace::new_with_array_buffer_view`에 바로 로드할 수 있습니다.
 
-- **Glyph Key 규칙**:
-  - 초성: `L_00`..`L_18` (Pro 문맥벌: `L_00_s0`..`L_18_s7`)
-  - 중성: `V_00`..`V_20` (Pro 문맥벌: `V_00_s0`..`V_20_s3`)
-  - 종성: `T_01`..`T_27` (Pro 문맥벌: `T_01_s0`..`T_27_s3`)
-  - ASCII/문장부호: `ascii:A`, `punct:0021` 등
-  - 개별 한글 덮어쓰기: `char:가`
+### `compile_full_ttf`
+```rust
+pub fn compile_full_ttf(
+    meta: &ProjectMeta,
+    records: &BTreeMap<String, GlyphRecord>,
+    charset: CharsetPreset,
+    build_mode: BuildMode,
+    style: &StyleSettings,
+    duration_ms: u64,
+) -> BuildOutput
+```
+지정한 문자셋(`Ascii`, `Ksx1001`, `Ksx2780`, `Full11172`)과 빌드 모드(`Flatten`, `Composite`)로 완전한 `.ttf` 바이너리를 생성하고 즉시 `validate_ttf_bytes`로 100점 검증을 수행해 `BuildOutput`을 반환합니다.
 
----
-
-## 4. 골든 5줄 문장 추출 & Style DNA
-
-### `POST /api/projects/{project_id}/extract-sentence`
-작성한 문장의 음절별 획을 분석해 초·중·종성 역할(`L`/`V`/`T`), 67자소 커버리지, `StyleDNA` 추정치를 저장 없이 미리보기로 반환합니다.
-
-### `POST /api/projects/{project_id}/apply-sentence`
-문장에서 직접 추출된 자소·문맥별 다중벌 자소·자동 합성 자소·개별 음절 덮어쓰기·`StyleDNA`를 프로젝트에 일괄 저장합니다.
-
-- **Request Body (`SentenceExtractRequest`)**
-  ```json
-  {
-    "items": [
-      { "char": "다", "strokes": [/* StrokeData[] */], "roles": ["L", "V"] }
-    ],
-    "save_syllable_overrides": true,
-    "apply_style_dna": true
-  }
-  ```
+### `validate_ttf_bytes`
+```rust
+pub fn validate_ttf_bytes(data: &[u8], expected_preset: Option<CharsetPreset>) -> ValidationReport
+```
+생성된 `.ttf` 바이너리의 SFNT 헤더·전역 체크섬(`0xB1B0AFBA`), 필수 10종 테이블, `glyf`/`loca` 무결성, `OS/2` Korean Wansung bit 19, 한/영 `name` 테이블, `cmap` Format 4 커버리지를 검증합니다.
 
 ---
 
-## 5. 실시간 미리보기 & 폰트 빌드·검증
+## 4. 브라우저 종이 스캐너 (`scanner.rs`)
 
-### `POST /api/projects/{project_id}/preview`
-요청한 `text`에 포함된 글자만 서브셋 컴파일하여 `font/woff2` 바이너리를 반환합니다 (`Cache-Control: no-store`, 목표 `<300ms`).
-
-- **Request Body**: `{ "text": "다람쥐 헌 쳇바퀴에 타고파", "style": { ...StyleSettings } }`
-- **Response (`200 OK`)**: `Content-Type: font/woff2`
-
-### `POST /api/projects/{project_id}/build`
-빌드 전 자동 스냅샷 백업을 생성하고, 지정한 문자셋·포맷·모드로 폰트를 컴파일한 뒤 Font Validator(100점) 및 시편 PDF/30자 QA PNG를 생성합니다.
-
-- **Request Body (`BuildRequest`)**
-  ```json
-  {
-    "charset": "ksx1001",
-    "formats": ["ttf", "otf", "woff2"],
-    "build_mode": "flatten",
-    "include_specimen": true,
-    "style": { ... }
-  }
-  ```
-  - `charset`: `"ascii"` | `"ksx1001"` (2,350자) | `"ksx2780"` (2,780자) | `"full_11172"` (11,172자)
-  - `build_mode`: `"flatten"` | `"composite"` (환경 변수 `BUILD_MODE=composite`로 전역 강제 가능)
-- **Response (`200 OK`)**: `BuildResult` (`build_id`, `duration_ms`, `peak_memory_mb`, `artifacts[]`, `specimen_pdf_url`, `qa_sheet_png_url`, `validation`)
-
-### `GET /api/exports/{build_id}/{filename}`
-빌드 산출물(`.ttf`, `.otf`, `.woff2`, `*_specimen.pdf`, `qa_30char.png`)을 다운로드합니다.
-
----
-
-## 6. 종이 스캔 (ArUco PDF & OpenCV/vtracer)
-
-### `GET /api/templates/{template_type}/pdf?project_name=MOA+Type`
-인쇄용 A4 ArUco 템플릿 PDF를 스트림으로 내려받습니다.
-- `template_type`: `"golden_5line"` | `"quick_jamo"` | `"pro_jamo"` | `"ascii"` | `"ai_50"`
-
-### `POST /api/scanner/scan` (`multipart/form-data`)
-촬영/스캔 이미지를 ArUco 원근 보정(또는 수동 4모서리 보정) 후 셀별 잉크 검출 및 `vtracer` 벡터화 결과를 반환합니다.
-- **Form Fields**: `file`, `template_type`, `page_index` (default `0`), `threshold_bias` (default `10`), `manual_corners_json` (optional `[[x,y], ...]` 0..1 정규화 좌표)
-
----
-
-## 7. Google Colab AI Few-Shot 브릿지
-
-| Method | Endpoint | 설명 |
-| --- | --- | --- |
-| `GET` | `/api/projects/{project_id}/ai-bridge/export` | 50자 참조 PNG(128×128) + `manifest.json` + `MOA_Type_Colab_AI_Bridge.ipynb` ZIP 다운로드 |
-| `POST` | `/api/projects/{project_id}/ai-bridge/import` | Colab 생성 PNG ZIP(`U+XXXX.png` 또는 `가.png`) 업로드 → `vtracer` 일괄 벡터화 저장 |
+```rust
+pub fn scan_rgba_grid(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    corners_norm: [[f64; 2]; 4],
+    cols: usize,
+    rows: usize,
+    cell_keys: &[(String, String)],
+    threshold_bias: i32,
+) -> Vec<ScannedCellResult>
+```
+4개 정규화 모서리 좌표(좌상·우상·우하·좌하)로 3×3 Homography 원근 보정을 수행하고, 적색 가중 휘도 기반 그림자 제거 이진화 후 잉크가 감지된 셀의 픽셀 경계를 윤곽선 폴리곤(`Contour`)으로 벡터화합니다.

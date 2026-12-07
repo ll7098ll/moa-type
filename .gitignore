@@ -1,23 +1,14 @@
-# Python
-__pycache__/
-*.py[cod]
+# Rust / Cargo / Trunk
+/target/
+crates/moa-web/dist/
+**/.trunk-lock
 .venv/
-.pytest_cache/
-*.egg-info/
+backend/
 
-# Node
-node_modules/
-frontend/dist/
-frontend/.vite/
-
-# Local runtime artifacts
-backend/data/projects/
-backend/data/exports/
-backend/data/backups/
+# Compiled local fonts & logs
 *.ttf
 *.otf
 *.woff2
-!frontend/public/demo/*.woff2
 *.log
 .DS_Store
 Thumbs.db

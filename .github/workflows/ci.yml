@@ -7,48 +7,27 @@ on:
     branches: ["main"]
 
 jobs:
-  backend-tests:
-    name: Backend Pytest (Python 3.12)
+  rust-engine-and-wasm:
+    name: Rust Engine Tests & Leptos WASM Build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - name: Setup Rust (stable + wasm32)
+        uses: dtolnay/rust-toolchain@stable
         with:
-          enable-cache: true
-      - name: Set up Python 3.12
-        run: uv python install 3.12
-      - name: Sync dependencies
-        run: uv sync --python 3.12
-      - name: Run pytest
-        run: uv run pytest -v
-
-  frontend-checks:
-    name: Frontend Typecheck, Lint & Build
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: TypeScript typecheck
-        run: npx tsc --noEmit
-      - name: Lint
-        run: npm run lint
-      - name: Build (Local & Pages modes)
+          targets: wasm32-unknown-unknown
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Run moa-engine tests
+        run: cargo test -p moa-engine -- --nocapture
+      - name: Check moa-web (wasm32-unknown-unknown)
+        run: cargo check --target wasm32-unknown-unknown -p moa-web
+      - name: Install Trunk
         run: |
-          npm run build
-          VITE_BASE_PATH="/moa-type/" VITE_STATIC_DEMO="true" npm run build
+          mkdir -p "$HOME/.cargo/bin"
+          curl -sSL https://github.com/trunk-rs/trunk/releases/latest/download/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$HOME/.cargo/bin"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build release WebAssembly bundle
+        working-directory: crates/moa-web
+        run: trunk build --release --public-url /moa-type/

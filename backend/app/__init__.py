@@ -1,1 +1,0 @@
-"""HandFont Studio backend package."""
