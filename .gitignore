@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local runtime artifacts
+backend/data/projects/
+backend/data/exports/
+backend/data/backups/
+*.ttf
+*.otf
+*.woff2
+*.log
+.DS_Store
+Thumbs.db

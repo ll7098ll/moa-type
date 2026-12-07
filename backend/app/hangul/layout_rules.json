@@ -1,0 +1,99 @@
+{
+  "version": "1.0",
+  "description": "8-Set Contextual Hangul Jamo Layout Rules in normalized 0..1000 top-left canvas space",
+  "units_per_em": 1000,
+  "ascender": 850,
+  "descender": -150,
+  "hangul_advance_width": 940,
+  "vowel_groups": {
+    "vertical": [0, 1, 2, 3, 4, 5, 6, 7, 20],
+    "horizontal_top": [8, 12, 18],
+    "horizontal_bottom": [13, 17],
+    "complex_o": [9, 10, 11],
+    "complex_u": [14, 15, 16, 19]
+  },
+  "open_right_choseong": [0, 1, 15],
+  "complex_jongseong": [3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18],
+  "slots": {
+    "vertical_no_t": {
+      "L_set": "set0",
+      "V_set_default": "set0",
+      "V_set_open_right": "set1",
+      "L": { "x": 85, "y": 155, "w": 395, "h": 610 },
+      "V": { "x": 555, "y": 105, "w": 335, "h": 745 }
+    },
+    "vertical_with_t": {
+      "L_set": "set5",
+      "V_set_default": "set2",
+      "V_set_complex_t": "set3",
+      "T_set": "set0",
+      "L": { "x": 105, "y": 115, "w": 375, "h": 415 },
+      "V": { "x": 550, "y": 95, "w": 335, "h": 470 },
+      "T": { "x": 175, "y": 605, "w": 620, "h": 275 }
+    },
+    "horizontal_top_no_t": {
+      "L_set": "set1",
+      "V_set_default": "set0",
+      "V_set_open_right": "set1",
+      "L": { "x": 175, "y": 125, "w": 610, "h": 370 },
+      "V": { "x": 95, "y": 520, "w": 760, "h": 310 }
+    },
+    "horizontal_top_with_t": {
+      "L_set": "set6",
+      "V_set_default": "set2",
+      "V_set_complex_t": "set3",
+      "T_set": "set1",
+      "L": { "x": 190, "y": 100, "w": 580, "h": 285 },
+      "V": { "x": 100, "y": 400, "w": 750, "h": 195 },
+      "T": { "x": 175, "y": 605, "w": 610, "h": 275 }
+    },
+    "horizontal_bottom_no_t": {
+      "L_set": "set2",
+      "V_set_default": "set0",
+      "V_set_open_right": "set1",
+      "L": { "x": 175, "y": 120, "w": 610, "h": 355 },
+      "V": { "x": 95, "y": 500, "w": 760, "h": 350 }
+    },
+    "horizontal_bottom_with_t": {
+      "L_set": "set6",
+      "V_set_default": "set2",
+      "V_set_complex_t": "set3",
+      "T_set": "set2",
+      "L": { "x": 190, "y": 95, "w": 580, "h": 275 },
+      "V": { "x": 100, "y": 385, "w": 750, "h": 215 },
+      "T": { "x": 175, "y": 610, "w": 610, "h": 270 }
+    },
+    "complex_o_no_t": {
+      "L_set": "set3",
+      "V_set_default": "set0",
+      "V_set_open_right": "set1",
+      "L": { "x": 115, "y": 135, "w": 420, "h": 360 },
+      "V": { "x": 95, "y": 110, "w": 780, "h": 740 }
+    },
+    "complex_o_with_t": {
+      "L_set": "set7",
+      "V_set_default": "set2",
+      "V_set_complex_t": "set3",
+      "T_set": "set3",
+      "L": { "x": 120, "y": 105, "w": 395, "h": 275 },
+      "V": { "x": 100, "y": 95, "w": 770, "h": 485 },
+      "T": { "x": 175, "y": 605, "w": 610, "h": 275 }
+    },
+    "complex_u_no_t": {
+      "L_set": "set4",
+      "V_set_default": "set0",
+      "V_set_open_right": "set1",
+      "L": { "x": 115, "y": 125, "w": 420, "h": 345 },
+      "V": { "x": 95, "y": 110, "w": 780, "h": 740 }
+    },
+    "complex_u_with_t": {
+      "L_set": "set7",
+      "V_set_default": "set2",
+      "V_set_complex_t": "set3",
+      "T_set": "set3",
+      "L": { "x": 120, "y": 100, "w": 395, "h": 265 },
+      "V": { "x": 100, "y": 95, "w": 770, "h": 490 },
+      "T": { "x": 175, "y": 605, "w": 610, "h": 275 }
+    }
+  }
+}
