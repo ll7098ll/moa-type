@@ -9,7 +9,7 @@
 
 ![Rust](https://img.shields.io/badge/Rust-100%25_WASM-DEA584?style=flat-square&logo=rust&logoColor=white) ![Leptos](https://img.shields.io/badge/UI-Leptos_0.7_CSR-EF4444?style=flat-square&logo=webassembly&logoColor=white) ![Tests](https://img.shields.io/badge/Tests-Cargo_%2B_fontTools_100%2F100-059669?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-2554FF?style=flat-square)](./LICENSE) [![Live App](https://img.shields.io/badge/Live_App-GitHub_Pages-FF5C28?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/moa-type/)
 
-[🌐 브라우저에서 바로 폰트 만들기](https://ll7098ll.github.io/moa-type/) · [✨ 핵심 기능](#-핵심-기능) · [🏗️ 아키텍처 & 흐름](#️-아키텍처-및-워크플로) · [📖 상세 문서](#-상세-안내-및-가이드)
+[🌐 브라우저에서 바로 폰트 만들기](https://ll7098ll.github.io/moa-type/) · [✨ 핵심 기능](#-핵심-기능) · [🔄 아키텍처](#-아키텍처-및-워크플로) · [🚀 빠른 시작](#-바로-사용하기--로컬-개발-quick-start) · [📁 프로젝트 구조](#-기술-스택--프로젝트-구조)
 
 </div>
 
@@ -46,7 +46,7 @@
 
 ---
 
-## 🏗️ 아키텍처 및 워크플로
+## 🔄 아키텍처 및 워크플로
 
 <div align="center">
 
@@ -56,7 +56,7 @@
 
 ---
 
-## 📖 상세 안내 및 가이드
+## 📌 프로젝트 개요
 
 **MOA Type (모아) v3.0**은 백엔드 서버와 JavaScript/Python 런타임 의존성을 완전히 제거하고, **코어 폰트 공학 엔진(`moa-engine`)과 전체 스튜디오 웹 UI(`moa-web`, Leptos 0.7)를 100% 순수 Rust + WebAssembly로 구현**한 로컬 우선(Local-First) 한글 활자 공방입니다.
 
